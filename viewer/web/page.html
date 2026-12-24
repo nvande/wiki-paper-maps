@@ -1,0 +1,203 @@
+<title>Tamriel atlas test bench</title>
+<meta name="claude:search" content="A test bench that runs the Tamriel Atlas map mod for Morrowind (OpenMW) in the browser. Hover a section to light it up, click to go in, press Back to return, drag and scroll to move. Has a mock game screen with a map window, tools for screen size, player position and click areas, and a log.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@500;600&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#452a24;--deep:#331d19;--field:#5a3a31;--ink:#f6e9d8;--soft:#dcc3ae;--mark:#9ed3bd}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip;padding:14px max(2vw,16px,env(safe-area-inset-right,0px)) 32px max(2vw,16px,env(safe-area-inset-left,0px))}
+h1{font:600 26px/1.1 "EB Garamond",Georgia,serif;margin:0}
+header{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:baseline;margin-bottom:12px}
+header p{margin:0;color:var(--soft)}
+#shell{position:relative;width:100%;margin:auto;overflow:hidden;background:#000;border-radius:4px;touch-action:none;user-select:none;-webkit-user-select:none}
+#shell:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+#stage{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden}
+#world{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#hint{position:absolute;left:50%;top:78%;transform:translate(-50%,-50%);font:600 30px "EB Garamond",serif;color:#f0dcb4;text-shadow:0 2px 6px #000;white-space:nowrap}
+#areas{position:absolute;left:0;top:0;pointer-events:none}
+.w{position:absolute;overflow:hidden}
+img.w{max-width:none;display:block}
+.text.w,.header.w{white-space:nowrap;font-family:"EB Garamond",Georgia,serif;font-weight:500;color:#caa560;line-height:1.15}
+.header.w{color:#dfc99f}
+.flex{display:flex;flex-direction:column}.flex.row{flex-direction:row}.flex.mid{align-items:center}
+.flex>.w,.button>.w,.box>.w{position:relative;flex:none;left:auto!important;top:auto!important}
+.button,.box{border:2px solid #8a7548;background:#0b0907}
+.button{padding:1px 8px;cursor:pointer}.button:hover .text{color:#dfc99f}.button.off{opacity:.45;cursor:default}
+.box{padding:6px 12px}
+.window{background:#000000d9;border:4px solid #8a7548;box-shadow:inset 0 0 0 1px #2c2414}
+.title{left:0!important;top:0!important;width:100%;height:20px;background:repeating-linear-gradient(#5b4c2e 0 1px,#1a140b 1px 4px);cursor:move}
+.title>.header{left:50%!important;transform:translateX(-50%)!important;background:#000;padding:0 10px;line-height:20px}
+.body{left:0!important;top:20px!important;width:100%;height:calc(100% - 20px);border:4px solid #6b5a38}
+.corner{left:auto!important;top:auto!important;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;background:linear-gradient(135deg,transparent 50%,#8a7548 50%)}
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:18px 28px;margin-top:16px}
+h2{font:600 19px/1.2 "EB Garamond",Georgia,serif;margin:0 0 8px}
+label{display:grid;grid-template-columns:7.5em minmax(0,1fr);align-items:center;gap:8px;margin-bottom:6px}
+label.tick{grid-template-columns:22px minmax(0,1fr);min-height:44px;margin:0}
+select,button.b{font:inherit;color:var(--ink);background:var(--field);border:1px solid #8a6456;border-radius:4px;min-height:44px;padding:0 10px;width:100%}
+button.b{cursor:pointer;width:auto;padding:0 16px}button.b:hover{background:#6b473c}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--mark);margin:0}
+.row2{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+dl{display:grid;grid-template-columns:7.5em minmax(0,1fr);margin:0;gap:3px 8px}dt{color:var(--soft)}dd{margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#log{height:190px;overflow:auto;background:var(--deep);border-radius:4px;padding:8px 10px;margin:0;font:14px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+#log .error{color:#ffb39c;font-weight:700}#log .sound{color:var(--soft)}
+#state.bad{color:#ffb39c;font-weight:700}
+small{font-size:14px;color:var(--soft);display:block}
+</style>
+<header><h1>Tamriel atlas test bench</h1><p id="state" role="status">Loading the map scripts…</p></header>
+<div id="shell" tabindex="0" aria-label="Game screen"><div id="stage">
+<img id="world" src="img/backdrop.webp" alt="" draggable="false">
+<div id="hint">Press N, or click here, to open the atlas</div></div><canvas id="areas"></canvas></div>
+<div class="tools">
+<section><h2>Try it</h2><div class="row2"><button class="b" id="toggle">Open or close (N)</button><button class="b" id="in">Zoom in</button><button class="b" id="out">Zoom out</button></div>
+<label>Go to map<select id="maps"></select></label><label class="tick"><input type="checkbox" id="show">Show what can be clicked</label>
+<small>Hover to light up, click to go in. Right-click goes up a level, Backspace goes back, drag moves, the wheel zooms.</small></section>
+<section><h2>The game</h2><label>Screen<select id="size"><option>1920x1080</option><option>2560x1440</option><option>1280x720</option><option>1280x800</option><option>1024x768</option></select></label>
+<label>GUI scaling<select id="gui"><option>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
+<label>Player is at<select id="place"></select></label><label class="tick"><input type="checkbox" id="indoors">Indoors</label></section>
+<section><h2>Under the cursor</h2><dl><dt>Map</dt><dd id="r1">–</dd><dt>Click opens</dt><dd id="r2">–</dd><dt>Game cell</dt><dd id="r3">–</dd><dt>On the sheet</dt><dd id="r4">–</dd><dt>Zoom</dt><dd id="r5">–</dd></dl></section>
+<section><h2>Log</h2><pre id="log"></pre></section>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/fengari-web@0.1.4/dist/fengari-web.js"></script>
+<script>
+{
+const ATLAS = /*ATLAS*/;
+const CODE = /*CODE*/;
+globalThis.ATLAS = ATLAS;
+/*HOST*/
+globalThis.Host = Host;
+const $ = id => document.getElementById(id), shell = $('shell'), stage = $('stage');
+Host.stage = stage;
+let errors = 0;
+Host.onlog = (kind, text) => {
+  const line = document.createElement('div'); line.className = kind; line.textContent = `${kind}: ${text}`;
+  $('log').append(line); if ($('log').childElementCount > 200) $('log').firstChild.remove(); $('log').scrollTop = 1e6;
+  if (kind === 'error') { errors++; $('state').className = 'bad'; $('state').textContent = errors === 1 ? 'A script error: see the log' : errors + ' script errors: see the log'; }
+};
+const save = (k, v) => { try { localStorage.setItem('atlas-' + k, v); } catch {} };
+const load = k => { try { return localStorage.getItem('atlas-' + k); } catch { return null; } };
+
+function start() {
+  globalThis.BENCH = { shim: CODE.shim, modules: CODE.modules, names: Object.keys(CODE.modules).join(' '), textures: Object.keys(ATLAS.pictures).join('\n') };
+  const lua = fengari.load(`
+    local js = require 'js'
+    local B, H = js.global.BENCH, js.global.Host
+    HOST = { pictures = {}, paint = function(id, s) H:paint(id, s) end, destroy = function(id) H:destroy(id) end, log = function(k, t) H:log(k, tostring(t)) end }
+    for p in B.textures:gmatch('[^\\n]+') do HOST.pictures[p] = true end
+    SOURCES = {}
+    for n in B.names:gmatch('%S+') do SOURCES[n] = B.modules[n] end
+    assert(load(B.shim, '@shim.lua'))()
+    local function corner(id, k) local c = H:corner(id, k) return c[0], c[1] end
+    local G = js.global
+    G.Game = js.new(G.Object)
+    G.Game.start = function() GAME.start() end
+    G.Game.screen = function(_, w, h) GAME.screen(w, h) end
+    G.Game.player = function(_, x, y, out) GAME.player(x, y, out) end
+    G.Game.frame = function(_, dt) GAME.frame(dt) end
+    G.Game.key = function(_, c, s) GAME.key(c, s) end
+    G.Game.wheel = function(_, v) GAME.wheel(v) end
+    G.Game.mouse = function(_, id, k, name, x, y, b) GAME.mouse(id, k, name, x, y, b ~= js.null and b or nil, corner) end
+    G.Game.isOpen = function() return GAME.isOpen() end
+    G.Game.go = function(_, id) GAME.go(id) end
+    G.Game.state = function() return GAME.state() end
+  `);
+  lua();
+  const G = globalThis.Game;
+  const fit = () => {
+    const [w, h] = $('size').value.split('x').map(Number), gui = Number($('gui').value);
+    const wide = shell.parentElement.clientWidth - parseFloat(getComputedStyle(document.body).paddingLeft) * 2;
+    const shown = Math.min(wide, Math.max(300, innerHeight * .80) * w / h);
+    shell.style.width = shown + 'px'; shell.style.height = shown * h / w + 'px';
+    Host.scale = shown / w * gui;
+    stage.style.width = w / gui + 'px'; stage.style.height = h / gui + 'px'; stage.style.transform = `scale(${Host.scale})`;
+    return [w / gui, h / gui];
+  };
+  const place = () => { const p = ATLAS.places[$('place').value]; G.player(p.x, p.y, !$('indoors').checked); };
+  ATLAS.places.forEach((p, i) => $('place').add(new Option(p.name, i, p.name === 'Old Ebonheart', p.name === 'Old Ebonheart')));
+  for (const m of Object.values(ATLAS.data.maps)) $('maps').add(new Option(m.title, m.id));
+  for (const id of ['size', 'gui']) { if (load(id)) $(id).value = load(id); }
+  G.screen(...fit()); place(); G.start();
+  for (const id of ['size', 'gui']) $(id).onchange = () => { save(id, $(id).value); restart(); };
+  // The mod works out its window once, so another screen means another start.
+  const restart = () => location.reload();
+  addEventListener('resize', fit);
+  $('place').onchange = $('indoors').onchange = place;
+  $('maps').onchange = () => G.go($('maps').value);
+  $('toggle').onclick = () => G.key(17, 'n');
+  $('in').onclick = () => zoom(1); $('out').onclick = () => zoom(-1);
+  const middle = () => { const n = stage.querySelector('[data-name=catcher]'); if (!n) return null; const r = n.getBoundingClientRect(); return { n, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }; };
+  const zoom = v => { const m = middle(); if (!m) return; const [x, y] = Host.at(m); G.mouse(+m.n.dataset.el, m.n.dataset.k, 'mouseMove', x, y, null); G.wheel(v); };
+
+  // The mouse, as the game hands it on: the widget that was pressed keeps it until release.
+  let held = null, over = null;
+  const widget = e => e.target.closest && e.target.closest('.w');
+  const send = (n, name, e, b) => { const [x, y] = Host.at(e); G.mouse(+n.dataset.el, n.dataset.k, name, x, y, b); };
+  const button = e => e.button === 2 ? 3 : e.button === 1 ? 2 : 1;
+  shell.addEventListener('pointerdown', e => {
+    shell.focus({ preventScroll: true });
+    const n = widget(e);
+    if (!n) { if (!G.isOpen() && e.button === 0) G.key(17, 'n'); return; }
+    held = { n, b: button(e) }; try { shell.setPointerCapture(e.pointerId); } catch {}
+    if (over !== n) { over = n; }
+    send(n, 'mousePress', e, held.b);
+  });
+  shell.addEventListener('pointermove', e => {
+    const n = held ? held.n : widget(e);
+    if (n !== over && !held) { if (over && over.isConnected) send(over, 'focusLoss', e, null); if (n) send(n, 'focusGain', e, null); over = n; }
+    if (n && n.isConnected) send(n, 'mouseMove', e, held ? held.b : null);
+  });
+  const lift = e => { if (!held) return; const h = held; held = null; if (h.n.isConnected) send(h.n, 'mouseRelease', e, h.b); };
+  shell.addEventListener('pointerup', lift); shell.addEventListener('pointercancel', lift);
+  shell.addEventListener('pointerleave', e => { if (!held && over) { if (over.isConnected) send(over, 'focusLoss', e, null); over = null; } });
+  shell.addEventListener('contextmenu', e => e.preventDefault());
+  shell.addEventListener('wheel', e => { if (!G.isOpen()) return; e.preventDefault(); G.wheel(Math.max(-1, Math.min(1, -e.deltaY / (e.deltaMode ? 3 : 100)))); }, { passive: false });
+  addEventListener('keydown', e => {
+    if (/SELECT|INPUT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Backspace') { e.preventDefault(); G.key(42, 'backspace'); }
+    else if (e.key === 'Escape') G.key(41, 'escape');
+    else if (e.key.length === 1) G.key(0, e.key.toLowerCase());
+  });
+
+  // What can be clicked, drawn from the same grid that the mod reads.
+  const sheets = {}, colours = ['#ff7a59', '#59b9ff', '#a4e05c', '#e58cff', '#ffd64d', '#54e0c7', '#ff8fb0', '#b0a5ff'];
+  const grid = m => sheets[m.id] ||= (() => {
+    const c = document.createElement('canvas'); c.width = m.grid.w; c.height = m.grid.h; const g = c.getContext('2d');
+    m.grid.rows.forEach((r, y) => { let x = 0; for (let i = 0; i < r.length; i += 2) { if (r[i + 1]) { g.fillStyle = colours[(r[i + 1] - 1) % 8]; g.fillRect(x, y, r[i] - x, 1); } x = r[i]; } });
+    return c;
+  })();
+  const areas = $('areas'), pen = areas.getContext('2d');
+  const mark = st => {
+    const on = $('show').checked && st.map && G.isOpen();
+    areas.hidden = !on; if (!on) return;
+    const n = stage.querySelector('[data-name=catcher]'); if (!n) return;
+    const m = ATLAS.data.maps[st.map], r = n.getBoundingClientRect(), o = shell.getBoundingClientRect(), k = devicePixelRatio || 1, q = st.s * Host.scale;
+    if (areas.width !== Math.round(r.width * k) || areas.height !== Math.round(r.height * k)) { areas.width = Math.round(r.width * k); areas.height = Math.round(r.height * k); }
+    Object.assign(areas.style, { left: r.left - o.left + 'px', top: r.top - o.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    pen.setTransform(k, 0, 0, k, 0, 0); pen.clearRect(0, 0, r.width, r.height); pen.imageSmoothingEnabled = false;
+    const X = x => (x - st.x) * q + r.width / 2, Y = y => (y - st.y) * q + r.height / 2;
+    if (m.grid) { pen.globalAlpha = .38; pen.drawImage(grid(m), X(m.plate.x), Y(m.plate.y), m.plate.w * q, m.plate.h * q); pen.globalAlpha = 1; }
+    pen.lineWidth = 2; pen.strokeStyle = '#fff'; pen.fillStyle = '#d0204a88';
+    for (const p of m.points || []) { pen.beginPath(); pen.arc(X(p.x), Y(p.y), Math.max(p.r * q, 11 * Host.scale), 0, 7); pen.fill(); pen.stroke(); }
+  };
+  const read = st => {
+    const m = st.map && G.isOpen() ? ATLAS.data.maps[st.map] : null, t = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };
+    t('r1', m ? m.title : '–'); t('r2', m && st.target ? ATLAS.data.maps[st.target].title : '–');
+    let cell = '–';
+    if (m && m.cells && st.cx != null) { const c = m.cells, x = c[0] + (st.cx - m.plate.x) / m.plate.w * (c[2] - c[0]), y = c[3] - (st.cy - m.plate.y) / m.plate.h * (c[3] - c[1]); if (x >= c[0] && x < c[2] && y >= c[1] && y < c[3]) cell = Math.floor(x) + ', ' + Math.floor(y); }
+    t('r3', cell); t('r4', m && st.cx != null ? Math.round(st.cx) + ', ' + Math.round(st.cy) : '–'); t('r5', m ? Math.round(st.s * 100) + '% of the picture' : '–');
+    if (m && document.activeElement !== $('maps') && $('maps').value !== m.id) $('maps').value = m.id;
+  };
+  let last = performance.now();
+  const tick = now => {
+    G.frame(Math.min(.1, (now - last) / 1000)); last = now;
+    $('hint').hidden = G.isOpen();
+    const st = JSON.parse(G.state()); read(st); mark(st);
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  G.key(17, 'n');
+  if (!errors) $('state').textContent = 'Running the mod’s own scripts.' + (ATLAS.standin ? ' Places are real; the terrain and town maps here are stand-ins.' : ATLAS.blank ? ' The maps are the real ones; town maps are blank sheets until wikimap.py has made them.' : '');
+  for (const u of Object.values(ATLAS.pictures)) new Image().src = u;       // so nothing is blank when first shown
+}
+if (globalThis.fengari) start(); else { $('state').className = 'bad'; $('state').textContent = 'The Lua engine didn’t load. The page needs an internet connection for it.'; }
+}
+</script>

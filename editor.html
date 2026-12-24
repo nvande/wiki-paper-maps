@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Marker editor</title>
+<style>
+body{margin:0;font:15px/1.4 Georgia,serif;background:#2b2118;color:#f0e2c4;display:flex;height:100vh}
+#view{flex:1;overflow:auto;position:relative}
+#stage{position:relative;transform-origin:0 0;cursor:crosshair}
+#stage img{display:block}
+.m{position:absolute;width:24px;height:24px;margin:-13px 0 0 -13px;border-radius:50%;border:2px solid #34210f;background:#f3e4c1;color:#80260f;font:bold 13px/24px Georgia;text-align:center;cursor:grab;user-select:none}
+aside{width:310px;display:flex;flex-direction:column;background:#3a2c1f}
+header{padding:14px}h1{font-size:20px;margin:0 0 6px}p{margin:6px 0;font-size:13px;color:#d9c7a2}
+#list{overflow:auto;flex:1;margin:0;padding:0 8px;list-style:none}
+#list button{all:unset;display:block;width:100%;box-sizing:border-box;padding:4px 8px;cursor:pointer;border-radius:4px;color:#e8a48f}
+#list .ok button{color:#b9ad95}#list .cur button{background:#f0e2c4;color:#2b2118}
+#list button:focus-visible{outline:2px solid #e8a48f}
+footer{padding:12px}footer button{font:inherit;padding:8px 12px;margin:0 6px 6px 0;cursor:pointer}
+</style>
+<div id="view"><div id="stage"></div></div>
+<aside><header><h1 id="t"></h1>
+<p>Click the map to place the highlighted number; the next empty one is then selected. To mark a second spot with the same number, pick it in the list and click again. Drag to move, right-click to remove.</p>
+<p>Shift-click water to teach the script its colour (several clicks allowed). <span id="w"></span></p></header>
+<ul id="list"></ul>
+<footer><button id="save">Save markers</button><button id="clear">Clear water</button>
+<button id="out">&minus;</button><button id="in">+</button><p id="s"></p></footer></aside>
+<script>
+const D=/*DATA*/null;
+const $=i=>document.getElementById(i),stage=$('stage'),img=new Image();
+let marks=(D.data.markers||[]).map(m=>({...m})),water=D.data.water?D.data.water.split(','):[],cur=0,zoom=1,drag=null;
+const has=n=>marks.some(m=>m.n===n);
+$('t').textContent=D.title;img.draggable=false;img.src=D.image;stage.append(img);
+const cv=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+img.onload=()=>{cv.canvas.width=img.naturalWidth;cv.canvas.height=img.naturalHeight;cv.drawImage(img,0,0);next();draw()};
+function next(){const i=D.key.findIndex(k=>!has(k[0]));cur=i}
+function pos(e){const r=stage.getBoundingClientRect();return[(e.clientX-r.left)/zoom,(e.clientY-r.top)/zoom]}
+function draw(){stage.style.transform=`scale(${zoom})`;stage.querySelectorAll('.m').forEach(e=>e.remove());
+ for(const m of marks){const e=document.createElement('div');e.className='m';e.textContent=m.n;e.style.left=m.x+'px';e.style.top=m.y+'px';
+  e.onpointerdown=v=>{if(v.button===0){drag=m;v.preventDefault()}};e.oncontextmenu=v=>{v.preventDefault();marks=marks.filter(q=>q!==m);cur=D.key.findIndex(k=>k[0]===m.n);draw()};stage.append(e)}
+ $('list').replaceChildren(...D.key.map((k,i)=>{const l=document.createElement('li'),b=document.createElement('button');l.className=(has(k[0])?'ok ':'')+(i===cur?'cur':'');b.textContent=k[0]+'. '+k[1];b.onclick=()=>{cur=i;draw()};l.append(b);return l}));
+ const c=document.querySelector('.cur');if(c)c.scrollIntoView({block:'nearest'});
+ $('s').textContent=D.key.filter(k=>has(k[0])).length+' of '+D.key.length+' placed';$('w').textContent=water.length?'Picked: '+water.join(' '):''}
+stage.addEventListener('click',e=>{if(e.target!==img)return;const[x,y]=pos(e);
+ if(e.shiftKey){const p=cv.getImageData(x-2,y-2,5,5).data,a=[0,0,0];for(let i=0;i<p.length;i++)if(i%4<3)a[i%4]+=p[i]/25;water.push('#'+a.map(v=>Math.round(v).toString(16).padStart(2,'0')).join(''));draw();return}
+ const k=D.key[cur];if(!k)return;marks.push({n:k[0],x:+x.toFixed(1),y:+y.toFixed(1)});next();draw()});
+addEventListener('pointermove',e=>{if(!drag)return;const[x,y]=pos(e);drag.x=+x.toFixed(1);drag.y=+y.toFixed(1);draw()});
+addEventListener('pointerup',()=>drag=null);
+$('in').onclick=()=>{zoom*=1.25;draw()};$('out').onclick=()=>{zoom/=1.25;draw()};$('clear').onclick=()=>{water=[];draw()};
+$('save').onclick=()=>{const o={...D.data,markers:marks};delete o.water;if(water.length)o.water=water.join(',');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:'application/json'}));a.download=D.slug+'.json';a.click()};
+</script></html>

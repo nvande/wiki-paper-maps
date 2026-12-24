@@ -1,0 +1,94 @@
+{
+	"satellite": {
+		"about": "Where the satellite picture lies on the game's grid. Change these numbers when a new picture shows more land. `west` and `north` are its left and top edge in cells, `cells` the whole cells used of it: west, south, east, north.",
+		"west": -28.0,
+		"north": 33.92,
+		"cells_across": 76.923,
+		"height_to_width": 1.18,
+		"cells": [-28, -57, 49, 34]
+	},
+	"about": "Borders in game cells (x east, y north). The first section whose outline holds a spot owns it, so later outlines may be drawn loosely where an earlier one covers them. The line down the mainland follows the eastern edge of Aanthirin and Orethan Fields; see docs/atlas-notes.md.",
+	"sections": [
+		{
+			"id": "solstheim",
+			"title": "Solstheim",
+			"outline": [
+				[-40, 13],
+				[-17.5, 13.5],
+				[-15, 17],
+				[-15, 34],
+				[-40, 34]
+			]
+		},
+		{
+			"id": "vvardenfell",
+			"title": "Vvardenfell",
+			"outline": [
+				[-15, 24],
+				[-3, 27.5],
+				[6, 27.5],
+				[10, 25],
+				[11.5, 21],
+				[15.3, 18.5],
+				[15.5, 12],
+				[19, 9],
+				[21, 6],
+				[21, 0],
+				[19, -6],
+				[18, -10.5],
+				[17.3, -14.2],
+				[14, -14.6],
+				[9, -13.5],
+				[5, -14.2],
+				[0.5, -14],
+				[-0.5, -11.8],
+				[-4, -10.5],
+				[-6.6, -8.8],
+				[-10, -7.5],
+				[-15, -5],
+				[-18, 8],
+				[-17.5, 13.5],
+				[-15, 17]
+			]
+		},
+		{
+			"id": "east",
+			"title": "Eastern Mainland",
+			"outline": [
+				[9.2, -10],
+				[9.2, -14],
+				[9.6, -16.2],
+				[11.2, -17.8],
+				[11.3, -19.6],
+				[12.7, -21.5],
+				[13.4, -22.6],
+				[14.5, -23.8],
+				[18, -23.5],
+				[20.5, -20.5],
+				[22.5, -20],
+				[25.5, -20.8],
+				[26.8, -23.5],
+				[26.5, -28],
+				[28, -32],
+				[28, -64],
+				[56, -64],
+				[56, 40],
+				[9.2, 40]
+			]
+		},
+		{
+			"id": "west",
+			"title": "Western Mainland",
+			"outline": [
+				[-46, -5],
+				[30, -5],
+				[30, -64],
+				[-46, -64]
+			]
+		}
+	],
+	"regions": {
+		"west": ["Aanthirin", "Orethan Fields", "Roth Roryn", "Armun Ashlands", "Velothi Mountains", "Coronati Basin", "Othreleth Woods", "Shipal-Shin", "Saros Archipelago"],
+		"east": ["Telvanni Isles", "Dagon Urul", "Sunad Mora", "Molag Ruhn", "Boethiah's Spine", "Mephalan Vales", "Sundered Scar", "Lan Orethan", "Sacred Lands", "Nedothril"]
+	}
+}

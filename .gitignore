@@ -1,0 +1,18 @@
+__pycache__/
+.wikicache/
+
+# Made by the scripts
+/build/
+/output/
+/previews/
+/test-page/
+/fillers/
+/markers/*.editor.html
+/markers/*.key-debug.txt
+/crests/read/
+
+# Not free to pass on: see "Licences" in README.md
+/fonts/KingthingsPetrock.ttf
+
+# Any screenshot will do here
+/images/test-page/*

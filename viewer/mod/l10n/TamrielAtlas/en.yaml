@@ -1,0 +1,5 @@
+PageName: "Tamriel Atlas"
+PageDescription: "Clickable maps, from all of Tamriel down to single towns. Needs UI Toolkit."
+GroupName: "Controls"
+OpenKeyName: "Key that opens the atlas"
+OpenKeyDescription: "A single letter. The same key closes it."
