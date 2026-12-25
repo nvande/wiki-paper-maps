@@ -16,7 +16,7 @@ header p{margin:0;color:var(--soft)}
 #hint{position:absolute;left:50%;top:78%;transform:translate(-50%,-50%);font:600 30px "EB Garamond",serif;color:#f0dcb4;text-shadow:0 2px 6px #000;white-space:nowrap}
 #areas{position:absolute;left:0;top:0;pointer-events:none}
 .w{position:absolute;overflow:hidden}
-img.w{max-width:none;display:block}
+img.w,canvas.w{max-width:none;display:block}
 .text.w,.header.w{white-space:nowrap;font-family:"EB Garamond",Georgia,serif;font-weight:500;color:#caa560;line-height:1.15}
 .header.w{color:#dfc99f}
 .flex{display:flex;flex-direction:column}.flex.row{flex-direction:row}.flex.mid{align-items:center}
@@ -41,11 +41,11 @@ dl{display:grid;grid-template-columns:7.5em minmax(0,1fr);margin:0;gap:3px 8px}d
 #log{height:190px;overflow:auto;background:var(--deep);border-radius:4px;padding:8px 10px;margin:0;font:14px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 #log .error{color:#ffb39c;font-weight:700}#log .sound{color:var(--soft)}
 #state.bad{color:#ffb39c;font-weight:700}
-small{font-size:14px;color:var(--soft);display:block}
+small{font-size:14px;color:var(--soft);display:block}footer{margin-top:20px}footer a{color:inherit}
 </style>
 <header><h1>Tamriel atlas test bench</h1><p id="state" role="status">Loading the map scripts…</p><button class="b" id="news" hidden></button></header>
 <div id="shell" tabindex="0" aria-label="Game screen"><div id="stage">
-<img id="world" src="img/backdrop.webp" alt="" draggable="false">
+<img id="world" src="img/backdrop.webp" fetchpriority="low" alt="" draggable="false">
 <div id="hint">Press N, or click here, to open the atlas</div></div><canvas id="areas"></canvas></div>
 <div class="tools">
 <section><h2>Try it</h2><div class="row2"><button class="b" id="toggle">Open or close (N)</button><button class="b" id="in">Zoom in</button><button class="b" id="out">Zoom out</button></div>
@@ -64,7 +64,7 @@ const ATLAS = /*ATLAS*/;
 const CODE = /*CODE*/;
 globalThis.ATLAS = ATLAS;
 /*HOST*/
-globalThis.Host = Host;
+globalThis.Host = Host; globalThis.Sharp = Sharp;
 const $ = id => document.getElementById(id), shell = $('shell'), stage = $('stage');
 Host.stage = stage;
 let errors = 0;
@@ -119,7 +119,7 @@ function start() {
   for (const id of ['size', 'gui']) $(id).onchange = () => { save(id, $(id).value); restart(); };
   // The mod works out its window once, so another screen means another start.
   const restart = () => location.reload();
-  addEventListener('resize', fit);
+  addEventListener('resize', () => { fit(); Sharp.soon(); });
   $('place').onchange = $('indoors').onchange = place;
   $('maps').onchange = () => G.go($('maps').value);
   $('toggle').onclick = () => G.key(17, 'n');
@@ -198,7 +198,7 @@ function start() {
   if (ATLAS.draft) draft(G);
   const d = ATLAS.draft, built = d ? (d.done < d.total ? ` ${d.done} of ${d.total} maps are drawn so far.` : ' All maps are drawn. Run python build_atlas.py to put them in the mod as well.') + (d.old ? ` ${d.old} of them are from before the last changes.` : '') : '';
   if (!errors) $('state').textContent = 'Running the mod’s own scripts.' + built + (ATLAS.standin ? ' Places are real; the terrain and town maps here are stand-ins.' : ATLAS.blank ? ' The maps are the real ones; town maps are blank sheets until wikimap.py has made them.' : '');
-  for (const u of Object.values(ATLAS.pictures)) new Image().src = u;       // so nothing is blank when first shown
+  if (!ATLAS.tiles) for (const u of Object.values(ATLAS.pictures)) new Image().src = u;       // so nothing is blank when first shown
 }
 // A page made while the maps are still being drawn: open one that is there, and say when there are more.
 function draft(G) {
