@@ -67,6 +67,9 @@ forces some, `--redraw` all. `images/README.md` says how to replace a satellite 
   stay in the sheet. `--no-overlay-places` prints the places that have no map into the sheet instead. Switching draws no sheet again.
 - **Dots:** on Tamriel's sheet every settlement is a dot in full colour, and a click on one goes to the province under it.
   All other sheets have the settlements' signs. `finish` in `atlas.py` decides it.
+- **Signs of settlements** are in `settlements.py`: a city, town, village and hamlet for each of the nine provinces, drawn after its
+  buildings, and a sign of its own for each great city (`GREAT` there). Haafingar, as Project Tamriel's plan calls it, has Solitude's.
+  Almalexia's waits until the city is on the interactive map, and the sets of the six provinces without a sheet until they have one.
 - **Regions** need their wiki pages, to know which places belong to them. Those that can't be read are left out and named.
   Until exact borders exist, a region's land is whatever lies nearest to its places.
 - **Tamriel** is put together from the pictures of the provinces and their planning maps, so it needs at least two of them (or
@@ -102,6 +105,7 @@ with handlers on the towns themselves, a drag that began on one would never move
 | `data/tamriel.json` | the same for the whole continent: cities, borders, ranges and woods outside the three provinces |
 | `data/globe.json` | the provinces' outlines, for the globe in Tamriel's title and the areas that light up on its map |
 | `atlas.py`, `masthead.py` | draw the maps, their grand titles and the clouds |
+| `settlements.py` | draws the signs of cities, towns, villages and hamlets, province by province |
 | `build_atlas.py` | puts the atlas together |
 | `viewer/mod/` | the scripts, as they go into the game |
 | `viewer/web/` | the testing page and the imitation of OpenMW |

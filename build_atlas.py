@@ -108,7 +108,7 @@ def caught(atlas, wm, border=None):
             text = {id(im): t for im, t in self.said}
             left = [(im, x, y, text.get(id(im))) for im, x, y in self.names]
             for p, x, y, r in self.spots:
-                im = pen.sprite(2 * r, 2 * r, lambda d, w, h, p=p: atlas.sign(p.mark, d, w, h, theme))
+                im = pen.sprite(2 * r, 2 * r, lambda d, w, h, p=p: atlas.sign(p.mark, d, w, h, theme, p.world))
                 parts = [(im, max(0, round(x - r)), max(0, round(y - r)))]
                 far = lambda q: math.hypot(q[1] + q[0].width / 2 - x, q[2] + q[0].height / 2 - y)
                 mine = min((q for q in left if q[3] == p.name), key=far, default=None)
@@ -225,7 +225,7 @@ class Studio:
                 h.update(Path(self.pictures[w]).read_bytes() if w in self.pictures else b"tiles" if q.tiles else b"none")
                 h.update(Path(self.plans[w]).read_bytes() if w in self.plans else b"")
                 self.prints[w] = h.hexdigest()
-        code = [(HERE / f).read_bytes() for f in ("atlas.py", "masthead.py")]
+        code = [(HERE / f).read_bytes() for f in ("atlas.py", "masthead.py", "settlements.py")]
         if len(worlds) > 1:                                      # the continent has a picture and data of its own
             code += [Path(p).read_bytes() for p in (HERE / "data" / "globe.json", HERE / "data" / "tamriel.json", self.a.satellite("tamriel")) if p]
         return hashlib.sha256(repr([[self.prints[w] for w in worlds], q.stand_in, q.sample_places, q.max_size, q.theme, q.header, q.weathering, q.fillers, code]).encode()).hexdigest()
@@ -728,6 +728,7 @@ class Atlas:
         return json.loads(json.dumps(made))                      # plain numbers only, as Lua can't read numpy's
 
     def build(self):
+        import atlas
         made = self.gather()
         for new, old in ((self.mod / TEXTURES, MOD / TEXTURES), (self.page / "img", PAGE / "img")):
             shutil.rmtree(old, ignore_errors=True)
@@ -737,7 +738,7 @@ class Atlas:
         (WORK / "atlas.json").write_text(json.dumps(made), "utf8")
         (MOD / TEXTURES / "CREDITS.txt").write_text("Maps adapted from images and place data of the UESPWiki (https://uesp.net), CC BY-SA 2.5\n"
                                               "(https://creativecommons.org/licenses/by-sa/2.5/). The adapted maps are released under the same licence.\n"
-                                              + ("The coasts, borders and cities of Tamriel outside Morrowind, Skyrim and Cyrodiil follow Lady Nerevar's map of Tamriel\n(https://ladynerevar.com).\n" if s.a.satellite("tamriel") else ""), "utf8")
+                                              + ("The coasts, borders and cities of Tamriel outside Morrowind, Skyrim and Cyrodiil follow Lady Nerevar's map of Tamriel\n(https://ladynerevar.com).\n" if atlas.satellite("tamriel") else ""), "utf8")
 
     def regions(self, s, names):
         """{region: its places} for the regions whose pages can be read."""
