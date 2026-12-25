@@ -361,6 +361,50 @@ def way_up(wm, w=560, h=184):
     return im
 
 
+def zoom_parts(wm, w=176, h=880, button=88, track=236):
+    """The zoom, drawn as `way_up` is: (strip, [+, -], stone, and how far the buttons' middles and the track's ends are from the strip's ends)."""
+    from themes import THEMES, make_paper, vary
+    t = THEMES["plain"]
+    rgb, alpha = make_paper(t, vary(t, "way up"), "zoom", h, w, 22)
+    im = Image.fromarray((np.dstack([rgb, alpha]) * 255).astype(np.uint8), "RGBA")
+    pen, r = wm.Pen(w, h, t), 46
+
+    def sign(plus):
+        def ink(d, W, H):
+            k, c = W / (2 * r), W / 2
+            d.ellipse([0, 0, W - 1, H - 1], fill=t.ink)
+            d.ellipse([4 * k, 4 * k, W - 4 * k, H - 4 * k], fill=tuple(min(255, v + 12) for v in t.paper))
+            d.ellipse([8 * k, 8 * k, W - 8 * k, H - 8 * k], outline=t.ink, width=round(1.6 * k))
+            for a, b in ((24, 4.5), (4.5, 24))[:1 + plus]:
+                d.rectangle([c - a * k, c - b * k, c + a * k, c + b * k], fill=t.accent)
+        return pen.sprite(2 * r, 2 * r, ink)
+
+    def ink(d, W, H):
+        k = W / w
+        for gap, line in ((19, 4), (27, 1.6)):
+            d.rectangle([gap * k, gap * k, W - gap * k, H - gap * k], outline=t.ink, width=round(line * k))
+        top, foot, x, n = track * k, H - track * k, W / 2, 12
+        d.rectangle([x - 6 * k, top, x + 6 * k, foot], fill=t.paper, outline=t.ink, width=round(2 * k))
+        for i in range(n):                                       # chequered like the maps' frames, with a ruler's marks beside it
+            if i % 2 == 0:
+                d.rectangle([x - 6 * k, top + (foot - top) * i / n, x + 6 * k, top + (foot - top) * (i + 1) / n], fill=t.ink)
+        for i in range(n + 1):
+            y, far = top + (foot - top) * i / n, 34 if i % 3 == 0 else 24
+            for s in (-1, 1):
+                d.line([x + 14 * s * k, y, x + far * s * k, y], fill=t.ink, width=round(2.4 * k))
+    pen.stamp(pen.sprite(w, h, ink), 0, 0)
+    buttons = [sign(True), sign(False)]
+    for b, y in zip(buttons, (button, h - button)):
+        pen.stamp(b, w / 2 - r, y - r)
+    im.alpha_composite(pen.im)
+
+    def gem(d, W, H):
+        c = W / 2
+        for q, colour in ((1, t.ink), (.84, (252, 236, 190)), (.62, (178, 32, 20))):
+            d.polygon([(c, c - c * q), (c + c * q, c), (c, c + c * q), (c - c * q, c)], fill=colour)
+    return im, buttons, pen.sprite(76, 76, gem), button, track
+
+
 # --------------------------------------------------------------------------
 # Who owns each spot
 # --------------------------------------------------------------------------
@@ -646,7 +690,18 @@ class Atlas:
         for r, c in ((60, (38, 20, 12, 255)), (50, (252, 236, 190, 255)), (36, (178, 32, 20, 255))):
             d.polygon([(64 * k, (64 - r) * k), ((64 + r) * k, 64 * k), (64 * k, (64 + r) * k), ((64 - r) * k, 64 * k)], fill=c)
         still, lit, pad = lifted(way_up(self.wm), 40)
-        return dict(here=self.texture("here", here.resize((n, n), Image.LANCZOS)), up=dict(self.texture("up", still), pad=pad), up_lit=self.texture("up_lit", lit))
+        return dict(here=self.texture("here", here.resize((n, n), Image.LANCZOS)), up=dict(self.texture("up", still), pad=pad), up_lit=self.texture("up_lit", lit), **self.zoom())
+
+    def zoom(self):
+        """The strip with + and - and a track between them, those two lit up, and the stone that slides on the track."""
+        strip, buttons, stone, button, track = zoom_parts(self.wm)
+        still, _, pad = lifted(strip, 40)
+        out = dict(zoom=dict(self.texture("zoom", still), pad=pad, button=button, track=track))
+        for name, im in zip(("zoom_in", "zoom_out"), buttons):
+            out[name] = self.texture(name, lifted(im, 26)[1])
+        for name, im in zip(("stone", "stone_lit"), lifted(stone, 26)):
+            out[name] = self.texture(name, im)
+        return out
 
     def gather(self):
         """All that the page and the mod need to know, with every sheet drawn or, in a draft, looked for."""

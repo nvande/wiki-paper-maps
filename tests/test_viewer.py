@@ -34,7 +34,8 @@ def tiny():
     land["areas"] = [dict(name="Other", target="other", light=light)]
     land["grid"] = dict(w=4, h=1, rows=[[3, 0, 4, 1]])
     towns = [dict(id=i, title=i, parent="land", texture=tex(i, 600, 400), width=600, height=400, set=["town", "town2"]) for i in ("town", "town2")]
-    return dict(root="world", maps={m["id"]: m for m in [world, land, sheet("other", "Other", "world")] + towns}, marks=dict(here=tex("here", 8, 8), up=dict(tex("up", 600, 240), pad=20), up_lit=tex("up_lit", 600, 240)))
+    return dict(root="world", maps={m["id"]: m for m in [world, land, sheet("other", "Other", "world")] + towns}, marks=dict(here=tex("here", 8, 8), up=dict(tex("up", 600, 240), pad=20), up_lit=tex("up_lit", 600, 240),
+                           zoom=dict(tex("zoom", 216, 920), pad=20, button=88, track=236), **{n: tex(n, 120, 120) for n in ("zoom_in", "zoom_out", "stone", "stone_lit")}))
 
 
 class Game:
@@ -201,6 +202,38 @@ def test_the_way_up_stays_in_the_corner():
     g.send("mouseMove", *corner()), g.run()
     press(*corner())
     assert g.state["map"] == "world" and "over" not in g.state
+
+
+def test_the_zoom_on_the_left():
+    """+ and - and the track between them zoom about the middle, and never touch the map under them."""
+    g = Game()
+    s = g.state
+    x, middle, least = 34, s["h"] / 2, s["s"]
+    ends = middle - 110 + 59, middle + 110 - 59                  # the track's
+
+    def shown(name):
+        return [c for d in g.painted.values() for c in d.get("ch", []) if c.get("img") == name]
+
+    def press(y):
+        g.send("mouseMove", x, y), g.send("mousePress", x, y, 1), g.send("mouseRelease", x, y, 1)
+    stone = lambda: (lambda c: c["p"][1] + c["s"][1] / 2)((shown("stone") or shown("stone_lit"))[0])
+    assert shown("zoom") and abs(stone() - ends[1]) < 1.5
+    press(middle - 88), press(middle - 88), g.run()              # the second doesn't wait for the first to arrive
+    assert abs(g.state["s"] - 1.6) < .01 and shown("zoom_in") and not shown("zoom_out")
+    assert abs(g.state["x"] - 500) < 1 and abs(g.state["y"] - 500) < 1
+    press(middle + 88), g.run()
+    assert abs(g.state["s"] - 1.6 / 1.5) < .01
+    g.send("mouseMove", x, middle), g.send("mousePress", x, middle, 1), g.run()
+    assert abs(stone() - middle) < 1.5
+    g.send("mouseMove", x + 400, ends[0] - 50, 1), g.run()       # held, it follows the cursor wherever that is
+    assert abs(g.state["s"] - 1.6) < .01 and abs(stone() - ends[0]) < 1.5 and shown("stone_lit")
+    g.send("mouseRelease", x + 400, ends[0] - 50, 1), g.run()
+    g.send("mouseMove", x + 400, middle), g.run()
+    assert abs(g.state["s"] - 1.6) < .01 and g.state["map"] == "land" and shown("stone")
+    for _ in range(12):
+        press(middle + 88)
+    g.run()
+    assert abs(g.state["s"] - least) < .002
 
 
 def test_back_returns_to_the_same_view():

@@ -53,9 +53,10 @@ What it can't show: the game's own font and window borders, texture filtering, c
 | Back up, in the bottom right corner | one level out; faint on the outermost map |
 | Backspace, Back | the map before, as it was left |
 | Drag, wheel | move, zoom |
+| +, - and the track, on the left | zoom about the middle |
 
 A right-click closes the menu in the game, so it leads one level out on the testing page only.
-`way_up` in `build_atlas.py` draws the button. `python build_atlas.py --page` is enough after a change to it.
+`way_up` and `zoom_parts` in `build_atlas.py` draw the button and the zoom. `python build_atlas.py --page` is enough after a change to them.
 
 ## Building
 

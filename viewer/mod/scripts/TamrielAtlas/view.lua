@@ -175,7 +175,7 @@ function View:draw()
 	end
 	-- The way up, a scrap of paper that stays in the corner. It lights up like a town.
 	local left, top, wide, high = core:corner()
-	local lift = core.way and core.glow[1] or 0
+	local lift = core.way and core:glowing('up') or 0
 	local function scrap(texture, alpha)
 		local k = wide / (texture.w - 2 * marks.up.pad) * (1 + 0.05 * lift)
 		local w, h = texture.w * k, texture.h * k
@@ -183,9 +183,23 @@ function View:draw()
 	end
 	if lift < 1 then scrap(marks.up, core.way and 1 or IDLE) end
 	if lift > 0 then scrap(marks.up_lit, lift) end
+	-- The zoom, another scrap on the left: + and -, and a stone on the track between them.
+	local side, head, across, tall, button, track = core:side()
+	local small = across / (marks.zoom.w - 2 * marks.zoom.pad)
+	local function lay(texture, y, alpha, larger)
+		local w, h = texture.w * small * (larger or 1), texture.h * small * (larger or 1)
+		if alpha > 0 then out[#out + 1] = picture(texture, side + (across - w) / 2, y - h / 2, w, h, alpha) end
+	end
+	lay(marks.zoom, head + tall / 2, 1)
+	lay(marks.zoom_in, head + button, core:glowing('in'))
+	lay(marks.zoom_out, head + tall - button, core:glowing('out'))
+	local stone, held = head + tall - track - core:zoomed() * (tall - 2 * track), core:glowing('track')
+	if held < 1 then lay(marks.stone, stone, 1, 1 + 0.12 * held) end
+	lay(marks.stone_lit, stone, held, 1 + 0.12 * held)
 	-- A town whose own name can be read needs no label.
 	local tag = over and over.kind == 'point' and over.item.piece and over.item.tag
-	if over and core.cursor and not (tag and tag.h * s * grown(over.item, s) >= READABLE - 2) then
+	local plain = over and (over.kind == 'in' or over.kind == 'out' or over.kind == 'track')      -- nor do + and -
+	if over and core.cursor and not plain and not (tag and tag.h * s * grown(over.item, s) >= READABLE - 2) then
 		-- Beside the cursor, on whichever side has room.
 		local x, y = core.cursor.x, core.cursor.y
 		local before, above = x > core.w * 0.75, y > core.h - 70
