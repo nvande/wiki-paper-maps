@@ -1667,13 +1667,13 @@ def joined(args, source, pictures, plans):
             lay(blocks[w], pic, there=got[2], water=got[1], real=got[2])
     img[~known] = np.median(img[known & ~water][::97], 0)
     if not plans:
-        return finish(args, source, ext, shown, "Tamriel", "As Far As Is Known", "", (img, water, known))
+        return finish(args, source, ext, shown, "Tamriel", "Starry Heart of Dawn's Beauty", "", (img, water, known))
     towns = [Place(n, x, y, 1, 9 if k == "capital" else 10, w) for w in plans for n, x, y, k in FACTS[w]["whole"]["towns"] if k in ("capital", "city")]
     here = {(p.name, p.world) for p in shown}
     shown = [p for p in shown if p.kind in ("city", "town")] + [p for p in towns if (p.name, p.world) not in here] + [Place(n, x, y, 105, v, "") for n, x, y, v in AFAR]
     got = (img, water, known) + ((masks["crags"], masks["woods"]) if masks["crags"].any() else ())
     more = dict(cover=masks["cover"], real=masks["real"], blocks=masks["blocks"], wild=wild)
-    return finish(args, source, ext, shown, "Tamriel", "As Far As Is Known", "", got, (), more)
+    return finish(args, source, ext, shown, "Tamriel", "Starry Heart of Dawn's Beauty", "", got, (), more)
 
 
 def charted(water, places, ext, ppc, reach=8.5):
@@ -1750,7 +1750,7 @@ def whole_continent(args, source, path):
     shown += [Place(n, x, y, 1, 10.5, "") for n, x, y, _ in EVERYWHERE["towns"]] + [Place(n, x, y, 105, v, "") for n, x, y, v in EVERYWHERE["labels"]]
     got = (img, water, charted(water, shown, ext, ppc)) + ((crags, woods) if crags.any() else ())
     more = dict(hilly=False, cover=~water & ~real & (shore > .7), real=real, blocks=blocks if blocks.any() else None, wild=wild, small=.60, cloudiness=.44)
-    return finish(args, source, ext, shown, "Tamriel", "As Far As Is Known", "", got, (), more)
+    return finish(args, source, ext, shown, "Tamriel", "Starry Heart of Dawn's Beauty", "", got, (), more)
 
 
 def whose(names, ext, shape):
@@ -1790,7 +1790,7 @@ def make(args, source):
         wm.log(f"{title}: {len(inside)} places on its page")
     else:
         title = WORLDS[args.name].title if args.scale == "province" else "Tamriel"
-        over, detail = ("The Province of", args.detail or 12.5) if args.scale == "province" else ("As Far As Is Known", args.detail or 12)
+        over, detail = ("The Province of", args.detail or 12.5) if args.scale == "province" else ("Starry Heart of Dawn's Beauty", args.detail or 12)
         if args.scale == "province" and args.name == "cyrodiil":
             title, over, detail = "Kingdom of Anvil", "The Province of Cyrodiil", args.detail or 14     # all there is so far
         if args.plan:
