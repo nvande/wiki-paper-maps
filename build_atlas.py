@@ -108,7 +108,7 @@ def caught(atlas, wm, border=None):
             text = {id(im): t for im, t in self.said}
             left = [(im, x, y, text.get(id(im))) for im, x, y in self.names]
             for p, x, y, r in self.spots:
-                im = pen.sprite(2 * r, 2 * r, lambda d, w, h, p=p: atlas.sign(p.mark, d, w, h, theme))
+                im = pen.sprite(2 * r, 2 * r, lambda d, w, h, p=p: atlas.sign(p.mark, d, w, h, theme, p.world))
                 parts = [(im, max(0, round(x - r)), max(0, round(y - r)))]
                 far = lambda q: math.hypot(q[1] + q[0].width / 2 - x, q[2] + q[0].height / 2 - y)
                 mine = min((q for q in left if q[3] == p.name), key=far, default=None)
@@ -225,7 +225,7 @@ class Studio:
                 h.update(Path(self.pictures[w]).read_bytes() if w in self.pictures else b"tiles" if q.tiles else b"none")
                 h.update(Path(self.plans[w]).read_bytes() if w in self.plans else b"")
                 self.prints[w] = h.hexdigest()
-        code = [(HERE / f).read_bytes() for f in ("atlas.py", "masthead.py")]
+        code = [(HERE / f).read_bytes() for f in ("atlas.py", "masthead.py", "settlements.py")]
         if len(worlds) > 1:                                      # the continent has a picture and data of its own
             code += [Path(p).read_bytes() for p in (HERE / "data" / "globe.json", HERE / "data" / "tamriel.json", self.a.satellite("tamriel")) if p]
         return hashlib.sha256(repr([[self.prints[w] for w in worlds], q.stand_in, q.sample_places, q.max_size, q.theme, q.header, q.weathering, q.fillers, code]).encode()).hexdigest()

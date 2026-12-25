@@ -99,6 +99,34 @@ def test_hooks():
     assert [getattr(wm, k) for k in names] == before
 
 
+def test_settlements():
+    """Every province has its own four signs, great cities theirs, and none is cut off by its box."""
+    from PIL import Image, ImageDraw
+    seen, T = {}, atlas.THEMES["plain"]
+    for land in atlas.settlements.SETS:
+        for kind in atlas.settlements.KINDS + tuple(c for c, w in atlas.settlements.GREAT.items() if w == land):
+            im = Image.new("RGBA", (300, 300), T.ink + (0,))
+            atlas.sign(kind, ImageDraw.Draw(im), 300, 300, T, land)
+            a = np.asarray(im)[..., 3]
+            assert a.any() and not (a[0].any() or a[-1].any() or a[:, 0].any() or a[:, -1].any()), (land, kind)
+            seen[im.tobytes()] = land, kind
+    assert len(seen) == 9 * 4 + len(atlas.settlements.GREAT)
+    here = lambda name, icon, world: atlas.Place(name, 0, 0, icon, 10, world)
+    for name, icon, world, mark in (("Vivec", 1, "morrowind", "Vivec"), ("Haafingar", 1, "skyrim", "Solitude"), ("Imperial City", -1, "cyrodiil", "Imperial City"),
+                                    ("Vivec", 12, "morrowind", "tomb"), ("Vivec", 1, "skyrim", "city"), ("Balmora", 2, "morrowind", "town")):
+        p = here(name, icon, world)
+        assert p.mark == mark and (p.size > atlas.SIZES["city"][0]) == (mark in atlas.settlements.GREAT), name
+        p.dot = True
+        assert icon == 12 or p.mark in ("dot", "seat")           # Tamriel's sheet keeps its dots
+    for gap, wide in ((2.0, False), (9.0, True)):                # a great city makes way for the town next door
+        chart = atlas.Chart(atlas.Extent(0, 0, 20, 20), [here("Vivec", 1, "morrowind"), here("Ebonheart", 2, "morrowind")], np.ones((8, 8), bool), False, "test")
+        for p, x in zip(chart.places, (8, 8 + gap)):
+            p.x, p.y = x, 10
+        chart.scale = 40
+        spots = chart.settle(800, 800, 40)
+        assert len(spots) == 2 and not chart.lost and (spots[0][3] == atlas.GREAT * 40) == wide
+
+
 def test_labels():
     """No name overlaps another, and nothing is dropped without being reported."""
     source = StandIn()

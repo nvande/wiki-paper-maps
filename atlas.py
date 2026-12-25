@@ -29,6 +29,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 HERE = Path(__file__).resolve().parent
 import masthead
+import settlements
 import wikimap as wm
 from themes import THEMES, blur, disc, legible, noise, seeded, smoothstep
 
@@ -121,13 +122,17 @@ class Place:
 
     @property
     def mark(self):
-        """The sign to draw."""
-        return self.kind if not self.dot else "seat" if self.kind == "capital" else "dot"
+        """The sign to draw: its kind's, or its own name for a city that has a sign of its own."""
+        if self.dot:
+            return "seat" if self.kind == "capital" else "dot"
+        return self.kind in DOTS and settlements.great(self.name, self.world) or self.kind
 
     @property
     def size(self):
         """The radius of that sign, in f."""
-        return DOTS[self.kind] if self.dot else SIZES.get(self.kind, SITE)[0]
+        if self.dot:
+            return DOTS[self.kind]
+        return max(SIZES.get(self.kind, SITE)[0], GREAT if self.mark in settlements.GREAT else 0)
 
 
 # The map's own icon numbers, sorted into what a cartographer would draw.
@@ -703,7 +708,10 @@ def murky_sea(img, known, s):
 # Signs for places: small pen drawings, all in a box from -1 to 1
 # --------------------------------------------------------------------------
 
-def sign(kind, d, w, h, T):
+def sign(kind, d, w, h, T, world=""):
+    """`kind` is a place's `mark`; settlements also need the province whose houses they have."""
+    if kind in settlements.GREAT or kind in settlements.KINDS:
+        return settlements.sign(world, kind, d, w, h, T)
     c, r, k = w / 2, w * 0.46, max(1, round(w * 0.055))
     P = lambda pts: [(c + x * r, c + y * r) for x, y in pts]
     pale = tuple(int(v + (255 - v) * .5) for v in T.paper)
@@ -711,10 +719,6 @@ def sign(kind, d, w, h, T):
     def shape(pts, fill=pale):
         d.polygon(P(pts), fill=fill)
         d.line(P(pts + pts[:2]), fill=T.ink, width=k, joint="curve")
-
-    def house(x, y, s, roof):
-        shape([(x - s, y), (x - s, y - s * .9), (x + s, y - s * .9), (x + s, y)])
-        shape([(x - s * 1.25, y - s * .85), (x, y - s * 2.0), (x + s * 1.25, y - s * .85)], roof)
 
     def tower(x, y, s, tall, roof):
         shape([(x - s, y), (x - s, y - tall), (x + s, y - tall), (x + s, y)])
@@ -724,46 +728,6 @@ def sign(kind, d, w, h, T):
         if kind == "seat":
             disc(d, c, c, r, pale, T.ink, max(1, round(w * .07)))
         disc(d, c, c, r * (.58 if kind == "seat" else 1), T.accent, T.ink, max(1, round(w * .09)))
-    elif kind == "capital":                                      # a ring of walls, roofs within, and a white tower over all
-        k = max(1, round(w * .014))
-        ring = lambda a, b, y0, u0=0, u1=1: [(a * math.cos(t), y0 + b * math.sin(t)) for t in np.linspace(u0 * 2 * math.pi, u1 * 2 * math.pi, 40)]
-        shape(ring(.98, .50, .36), tuple(int(.5 * a + .5 * b) for a, b in zip(T.paper, (150, 158, 120))))
-        for i in range(9):                                       # the far wall
-            a = math.pi + math.pi * i / 8
-            x, y = .90 * math.cos(a), .36 + .42 * math.sin(a)
-            shape([(x - .05, y), (x - .05, y - .20), (x + .05, y - .20), (x + .05, y)])
-        rows = [(x, y) for y, wide, n in ((.10, .60, 5), (.26, .74, 7), (.44, .72, 7), (.60, .52, 5)) for x in np.linspace(-wide, wide, n)]
-        for x, y in rows:
-            if y < .30 or abs(x) > .2:
-                house(x, y, .085, T.accent if round(x * 50 + y * 90) % 3 else T.second)
-            if y == .26 and x > .7:
-                shape([(-.30, .42), (-.24, .20), (.24, .20), (.30, .42)])
-                shape([(-.17, .24), (-.12, -.62), (.12, -.62), (.17, .24)])
-                shape([(-.19, -.60), (-.19, -.70), (.19, -.70), (.19, -.60)])
-                shape([(-.09, -.70), (-.06, -.86), (0, -1.02), (.06, -.86), (.09, -.70)])
-                for y0 in (-.42, -.16, .06):
-                    d.line(P([(-.13, y0), (.13, y0)]), fill=T.ink, width=max(1, k // 3))
-        for i in range(12):                                      # the near wall
-            a, b = math.pi * i / 12, math.pi * (i + 1) / 12
-            (x0, y0), (x1, y1) = ((.98 * math.cos(t), .36 + .50 * math.sin(t)) for t in (a, b))
-            shape([(x0, y0), (x0, y0 - .13), (x1, y1 - .13), (x1, y1)])
-        for i in range(0, 13, 2):
-            a = math.pi * i / 12
-            x, y = .98 * math.cos(a), .38 + .50 * math.sin(a)
-            tower(x, y, .055, .22, T.accent)
-    elif kind == "city":
-        tower(-.62, .75, .17, .75, T.accent), tower(.62, .75, .17, .75, T.accent), tower(0, .55, .22, .95, T.accent)
-        house(-.28, .8, .24, T.second), house(.32, .82, .24, T.second)
-        shape([(-.98, .92), (-.98, .62), (.98, .62), (.98, .92)])
-        for x in (-.7, -.35, .35, .7):
-            d.line(P([(x, .64), (x, .90)]), fill=T.ink, width=max(1, k // 2))
-        shape([(-.14, .92), (-.14, .70), (.14, .70), (.14, .92)], T.ink)
-    elif kind == "town":
-        tower(0, .55, .19, .75, T.accent), house(-.52, .82, .30, T.accent), house(.52, .82, .30, T.accent)
-    elif kind == "village":
-        house(-.38, .45, .30, T.accent), house(.40, .72, .33, T.accent)
-    elif kind == "hamlet":
-        house(0, .55, .42, T.second)
     elif kind in ("fort", "keep", "stronghold"):
         fill = T.accent if kind == "fort" else T.second if kind == "stronghold" else pale
         shape([(-.8, .75), (-.65, -.35), (-.35, -.35), (-.35, -.05), (-.15, -.05), (-.15, -.35), (.15, -.35), (.15, -.05), (.35, -.05), (.35, -.35), (.65, -.35), (.8, .75)], fill)
@@ -806,6 +770,7 @@ def sign(kind, d, w, h, T):
 SIZES = dict(capital=(2.5, 1.55), city=(1.25, 1.18), town=(.95, .95), village=(.72, .78), hamlet=(.52, .62), keep=(.80, .78), fort=(.72, .74), camp=(.56, .62),
              stronghold=(.62, .64))                              # radius of the sign, size of the lettering, in f
 SITE = (.46, .54)
+GREAT = 1.8                              # radius at least of a city's own sign, or it can't be made out
 DOTS = dict(capital=.58, city=.40, town=.33, village=.26, hamlet=.20)      # what counts as a settlement, and the radius of its dot
 
 
@@ -874,7 +839,7 @@ class Chart:
             self.graticule(pen, f, theme)
         ink = Image.new("RGBA", (pw, ph), theme.ink + (0,))
         for p, x, y, r in spots:
-            pen_sign = pen.sprite(2 * r, 2 * r, lambda d, w, h, p=p: sign(p.mark, d, w, h, theme))
+            pen_sign = pen.sprite(2 * r, 2 * r, lambda d, w, h, p=p: sign(p.mark, d, w, h, theme, p.world))
             ink.alpha_composite(pen_sign, (max(0, round(x - r)), max(0, round(y - r))))
         for im, x, y in names:
             ink.alpha_composite(im, (x, y))
@@ -1017,6 +982,9 @@ class Chart:
             if kind == "land" or not (0 < x < pw and 0 < y < ph):
                 continue
             r = p.size * f * (1 if p.inside else .8)
+            if p.mark in settlements.GREAT:                      # no larger than its neighbours leave room for
+                near = [math.dist((x, y), self.where(q)) / .80 - q.size * f * (1 if q.inside else .8) for q in self.places if q is not p and q.kind != "land"]
+                r = min(r, max(SIZES[kind][0] * f * (1 if p.inside else .8), min(near, default=r) * .99))
             if x < r or y < r or x > pw - r or y > ph - r or any(math.hypot(x - a, y - b) < .80 * (r + c) for _, a, b, c in out):
                 self.lost.append(f"{p.name} (sign and name)")
                 continue
@@ -1151,7 +1119,7 @@ class Chart:
         for n, kind in enumerate(kinds):
             a, b = pad + (n // rows) * wide, pad + (n % rows + .5) * row
             r = .42 * f
-            im.alpha_composite(pen.sprite(2 * r, 2 * r, lambda d, w, h, k=kind: sign(k, d, w, h, T)), (round(a), round(b - r)))
+            im.alpha_composite(pen.sprite(2 * r, 2 * r, lambda d, w, h, k=kind: sign(k, d, w, h, T, next(p.world for p, *_ in spots if p.mark == k))), (round(a), round(b - r)))
             d.text((a + 1.15 * f, b), CALLED[kind], font=font, fill=T.ink + (255,), anchor="lm")
         for u in np.arange(x + h / 4, x + w, h / 2):
             self.taken += [(u, y + h / 4, h * .4), (u, y + 3 * h / 4, h * .4)]
