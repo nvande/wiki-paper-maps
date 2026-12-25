@@ -728,6 +728,7 @@ class Atlas:
         return json.loads(json.dumps(made))                      # plain numbers only, as Lua can't read numpy's
 
     def build(self):
+        import atlas
         made = self.gather()
         for new, old in ((self.mod / TEXTURES, MOD / TEXTURES), (self.page / "img", PAGE / "img")):
             shutil.rmtree(old, ignore_errors=True)
@@ -737,7 +738,7 @@ class Atlas:
         (WORK / "atlas.json").write_text(json.dumps(made), "utf8")
         (MOD / TEXTURES / "CREDITS.txt").write_text("Maps adapted from images and place data of the UESPWiki (https://uesp.net), CC BY-SA 2.5\n"
                                               "(https://creativecommons.org/licenses/by-sa/2.5/). The adapted maps are released under the same licence.\n"
-                                              + ("The coasts, borders and cities of Tamriel outside Morrowind, Skyrim and Cyrodiil follow Lady Nerevar's map of Tamriel\n(https://ladynerevar.com).\n" if s.a.satellite("tamriel") else ""), "utf8")
+                                              + ("The coasts, borders and cities of Tamriel outside Morrowind, Skyrim and Cyrodiil follow Lady Nerevar's map of Tamriel\n(https://ladynerevar.com).\n" if atlas.satellite("tamriel") else ""), "utf8")
 
     def regions(self, s, names):
         """{region: its places} for the regions whose pages can be read."""
