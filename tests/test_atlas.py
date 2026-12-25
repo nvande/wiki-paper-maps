@@ -283,6 +283,29 @@ def test_ocean():
     assert not any((known[0, 0], known[0, -1], known[-1, 0], known[-1, -1])) and rim.mean() < .4
 
 
+def test_the_compass_keeps_off_the_legend():
+    """Where the compass would lie on the legend, the legend makes way; where it wouldn't, it stays."""
+    place = [atlas.Place("Ruin", x, y, 8, 13, "morrowind") for x, y in ((9, 9), (9, 10), (8, 9))]
+    T, sea = wm.THEMES["plain"], np.ones((1000, 1000), np.float32)
+
+    def lay(rose, built=np.ones((100, 100), bool)):
+        c = atlas.Chart(atlas.Extent(0, 0, 10, 10), place, built, True, "test")
+        c.outside, c.rose = np.zeros_like(sea), rose
+        im, x, y = c.legend(wm.Pen(1000, 1000, T), [(p, p.x * 100, 1000 - p.y * 100, 12) for p in place], [], sea, 24, T)
+        return c, (x, y, im.width, im.height)
+    c, box = lay(lambda taken: (500, 500, 120))
+    assert len(c.taken) and not atlas.covers((500, 500, 120), box)
+    rose = box[0] + box[2] / 2, box[1] + box[3] + 170, 160       # only the crest over its N would touch it
+    c, other = lay(lambda taken: rose)
+    assert atlas.covers(rose, box) and c.fixed == rose and not atlas.covers(rose, other)
+    # Clouds are the best place for it, and they go on under it.
+    built = np.ones((100, 100), bool)
+    built[55:, 50:] = False
+    c, (x, y, w, h) = lay(lambda taken: (200, 200, 120), built)
+    assert c.aloft and x > 500 and y > 550 and x + w <= 1000 and y + h <= 1000
+    assert not atlas.covers((500, 500, 100), (620, 400, 50, 200)) and atlas.covers((500, 500, 100), (590, 400, 50, 200))
+
+
 if __name__ == "__main__":
     for name, f in list(globals().items()):
         if name.startswith("test_"):

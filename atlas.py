@@ -804,6 +804,10 @@ class Chart:
     cloudiness: float = .56 # how much of `cover` lies under cloud
     hilly: bool = True      # hills and trees read off the picture; not where the ranges were set by hand
     clear: object = None    # the drawing before the clouds came over it
+    rose: object = None     # finds the compass's place, clear of `taken` as far as it can be: (x, y, radius)
+    fixed: object = None    # that place, once the legend has been laid clear of it
+    slip: tuple = ()        # the legend's box: x, y, width, height
+    aloft: bool = False     # the legend lies on the clouds
 
     def draw(self, plate, sea, img, theme):
         ph, pw = sea.shape
@@ -1090,7 +1094,7 @@ class Chart:
         return out
 
     def legend(self, pen, spots, names, sea, f, T):
-        """What the lesser signs mean, on a slip laid where it hides least; None if there is no room."""
+        """What the lesser signs mean, on a slip laid where it hides least, on the clouds if they are wide enough; None if there is no room."""
         kinds = [k for k in CALLED if k not in ("city", "town", "village") and any(p.mark == k for p, *_ in spots)]
         if not kinds:
             return None
@@ -1100,19 +1104,48 @@ class Chart:
         w, h = round(cols * wide + 2 * pad), round(rows * row + 2 * pad)
         ph, pw = sea.shape
         boxes = [(x - r, y - r, x + r, y + r) for _, x, y, r in spots] + [(x, y, x + im.width, y + im.height) for im, x, y in names]
-        best = None
-        for x in np.linspace(.6 * f, pw - w - .6 * f, 24):
-            for y in np.linspace(.6 * f, ph - h - .6 * f, 30):
-                if any(x - .4 * f < c and x + w + .4 * f > a and y - .4 * f < d and y + h + .4 * f > b for a, b, c, d in boxes):
-                    continue
-                at = (slice(int(y), int(y + h), 9), slice(int(x), int(x + w), 9))
-                cost = float((1 - sea[at]).mean()) + .8 * float((1 - self.outside[at]).mean()) + .3 * (min(x, pw - w - x) / pw + min(y, ph - h - y) / ph)
-                if best is None or cost < best[0]:
-                    best = cost, round(x), round(y)
-        if best is None:
+
+        cloud = cv2.resize(np.float32(~self.known), (pw, ph), interpolation=cv2.INTER_AREA) if self.clouds else np.zeros_like(sea)
+
+        def under_cloud(x, y):
+            m = .4 * f
+            return float(cloud[max(0, int(y - m)):int(y + h + m), max(0, int(x - m)):int(x + w + m)].min()) > .99
+
+        def quietest(rose, clouds=True):
+            best = None
+            for x in np.linspace(.6 * f, pw - w - .6 * f, 24):
+                for y in np.linspace(.6 * f, ph - h - .6 * f, 30):
+                    if any(x - .4 * f < c and x + w + .4 * f > a and y - .4 * f < d and y + h + .4 * f > b for a, b, c, d in boxes):
+                        continue
+                    if rose and covers(rose, (x, y, w, h), .4 * f):
+                        continue
+                    at = (slice(int(y), int(y + h), 9), slice(int(x), int(x + w), 9))
+                    cost = float((1 - sea[at]).mean()) + .8 * float((1 - self.outside[at]).mean())
+                    if clouds and under_cloud(x, y):                        # the best place, as there is nothing to hide
+                        cost = -1
+                    cost += .3 * (min(x, pw - w - x) / pw + min(y, ph - h - y) / ph)
+                    if best is None or cost < best[0]:
+                        best = cost, round(x), round(y)
+            return best and best[1:]
+
+        def dots(x, y):
+            return [(u, v, h * .4) for u in np.arange(x + h / 4, x + w, h / 2) for v in (y + h / 4, y + 3 * h / 4)]
+        # The compass goes where it would with the legend on open sea or land, and then the legend keeps off it. Its
+        # place decides how much of the compass the frame cuts off, so clouds are left out of that.
+        at = quietest(None, False)
+        if at and self.rose:
+            self.fixed = self.rose(self.taken + dots(*at))
+            at = quietest(self.fixed)
+            high = quietest(None)
+            if under_cloud(*high) and not (at and under_cloud(*at)):      # the compass has the only clouds, and moves
+                rose = self.rose(self.taken + dots(*high))
+                if not covers(rose, (*high, w, h)):
+                    self.fixed, at = rose, high
+        if at is None:
             wm.log("  no room for the legend")
             return None
-        _, x, y = best
+        x, y = at
+        self.slip, self.aloft = (x, y, w, h), under_cloud(x, y)
         im = Image.new("RGBA", (w, h), tuple(int(v + (255 - v) * .35) for v in T.paper) + (235,))
         d = ImageDraw.Draw(im)
         for i, k in ((0, .07), (.17 * f, .03)):
@@ -1122,8 +1155,7 @@ class Chart:
             r = .42 * f
             im.alpha_composite(pen.sprite(2 * r, 2 * r, lambda d, w, h, k=kind: sign(k, d, w, h, T, next(p.world for p, *_ in spots if p.mark == k))), (round(a), round(b - r)))
             d.text((a + 1.15 * f, b), CALLED[kind], font=font, fill=T.ink + (255,), anchor="lm")
-        for u in np.arange(x + h / 4, x + w, h / 2):
-            self.taken += [(u, y + h / 4, h * .4), (u, y + 3 * h / 4, h * .4)]
+        self.taken += dots(x, y)
         return im, x, y
 
     def plain(self, pen, text, size, face, inside=True):
@@ -1490,6 +1522,8 @@ class Chart:
             off = 1 - cv2.resize(self.known.astype(np.uint8), size, interpolation=cv2.INTER_NEAREST)
             reach = max(1, round(.9 * self.melt(f) * k))         # they hide where the drawing gives out
             off = cv2.dilate(off, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * reach + 1,) * 2))
+        if self.aloft:                                           # they go on under the legend
+            names = [q for q in names if q[1:] != self.slip[:2]]
         shut = np.zeros(off.shape, np.uint8)
         for x0, y0, x1, y1 in [(x - r, y - r, x + r, y + r) for _, x, y, r in spots] + [(x, y, x + im.width, y + im.height) for im, x, y in names]:
             cv2.rectangle(shut, (int((x0 - .15 * f) * k), int((y0 - .15 * f) * k)), (int((x1 + .15 * f) * k), int((y1 + .15 * f) * k)), 1, -1)
@@ -1527,21 +1561,31 @@ MAIN = {"Morrowind": ("Pelagiad", 1.0), "Kingdom of Anvil": (masthead.PETROCK, 1
         "Skyrim": ("Balgruf", 1.0, "BalgrufItalic"), "Cyrodiil": (masthead.PETROCK, 1.06)}
 
 
+def covers(rose, box, gap=0.0):
+    """Whether a compass (x, y, radius), with the crest over its N, touches a box (x, y, width, height)."""
+    (cx, cy, r), (x, y, w, h) = rose, box
+    near = math.hypot(max(x - cx, 0, cx - x - w), max(y - cy, 0, cy - y - h)) < 1.06 * r + gap
+    return near or x < cx + .3 * r + gap and x + w > cx - .3 * r - gap and y < cy and y + h > cy - 1.32 * r - gap
+
+
 @contextmanager
 def hooked(chart, water):
     """Swap in what this needs while wikimap.compose runs, and put everything back after."""
     themes = wm.THEMES
-    before = {k: getattr(wm, k) for k in ("find_water", "draw_plate", "grand_place", "empty_parts", "showpiece", "draw_header", "choose_fillers")}
+    before = {k: getattr(wm, k) for k in ("find_water", "draw_plate", "grand_place", "empty_parts", "showpiece", "draw_header", "choose_fillers", "rhumbs")}
 
     def draw_plate(rng, img, wet, pw, ph, theme):
         # The coast comes from the mask, so the ground itself can be blurred a good deal.
         soft = cv2.GaussianBlur(cv2.medianBlur(img, 5), (0, 0), max(.8, 1.3 * img.shape[1] / pw, .0045 * img.shape[1]))
         plate, sea = before["draw_plate"](rng, soft, wet, pw, ph, theme)
+        chart.rose = lambda taken: before["grand_place"](img, wet, None, pw, ph, clear_of(taken, pw, ph))
         return chart.draw(plate, sea, img, theme)
 
+    def clear_of(taken, pw, ph):
+        return [(x, y + d * min(pw, ph)) for x, y, _ in taken for d in (0, .045)]     # clear of the crest over its N too
+
     def grand_place(img, wet, printed, pw, ph, spots, spare=None):
-        spots = [(x, y + d * min(pw, ph)) for x, y, _ in chart.taken for d in (0, .045)]     # clear of the crest over its N too
-        return before["grand_place"](img, wet, printed, pw, ph, spots, spare)
+        return chart.fixed or before["grand_place"](img, wet, printed, pw, ph, clear_of(chart.taken, pw, ph), spare)
 
     def empty_parts(img, wet, plate, sea, views, taken):
         clear = plate if chart.clear is None else chart.clear    # a cloud doesn't stand in anything's way
@@ -1554,6 +1598,14 @@ def hooked(chart, water):
             free, _, k = before["empty_parts"](img, wet, clear, bank, views, taken + chart.taken)
             return free, np.ones_like(free), k
         return before["empty_parts"](img, wet, clear, sea, views, taken + chart.taken)
+
+    def rhumbs(*a):
+        """The compass's lines pass under the legend."""
+        im = before["rhumbs"](*a)
+        if chart.slip:
+            x, y, w, h = chart.slip
+            im.paste((0, 0, 0, 0), (x, y, x + w, y + h))
+        return im
 
     def choose_fillers(rng, theme, rustic, at_sea, on_land, k, most):
         """Nothing can stand on a cloud, so with clouds only what flies or swims will do."""
@@ -1603,7 +1655,7 @@ def hooked(chart, water):
             face, k, *slant = MAIN[chart.masthead]
             wm.THEMES = {n: replace(t, fonts=dict(caps=(face, k), head=(face, k), text=(face, k), italic=(slant[0] if slant else face, .96 * k), num=(face, k))) for n, t in wm.THEMES.items()}
         for k, f in dict(find_water=lambda img, spec: water, draw_plate=draw_plate, grand_place=grand_place, empty_parts=empty_parts, showpiece=showpiece, draw_header=draw_header,
-                         choose_fillers=choose_fillers).items():
+                         choose_fillers=choose_fillers, rhumbs=rhumbs).items():
             setattr(wm, k, f)
         yield
     finally:

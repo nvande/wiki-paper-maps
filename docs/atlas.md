@@ -88,6 +88,8 @@ forces some, `--redraw` all. `images/README.md` says how to replace a satellite 
 - **Signs of settlements** are in `settlements.py`: a city, town, village and hamlet for each of the nine provinces, drawn after its
   buildings, and a sign of its own for each great city (`GREAT` there). Haafingar, as Project Tamriel's plan calls it, has Solitude's.
   Almalexia's waits until the city is on the interactive map, and the sets of the six provinces without a sheet until they have one.
+- **The key** of a sheet is laid on the clouds if a bank is wide enough, as nothing is lost there, and else where it hides least. It keeps
+  off the compass, whose lines pass under it. `legend` in `atlas.py` decides it.
 - **Regions** need their wiki pages, to know which places belong to them. Those that can't be read are left out and named.
   Until exact borders exist, a region's land is whatever lies nearest to its places.
 - **Tamriel** is put together from the pictures of the provinces and their planning maps, so it needs at least two of them (or
