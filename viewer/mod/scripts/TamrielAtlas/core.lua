@@ -14,7 +14,18 @@ local ZOOM_STEP = 1.25  -- for one notch of the wheel
 local GLIDE = 14        -- how quickly the view catches up with where it is going
 local FADE = 9          -- how quickly highlights come and go
 local LIFT = 16         -- the same for towns
+local SIGN = 0.25       -- how large the way up and the zoom are shown, against their pictures
+local GAP = 12          -- between them and the edge of the view
+local PRESS = 1.5       -- how much a press on + or - zooms
 local TURN = 0.22       -- seconds for one map to give way to the next
+
+-- What lies over the map and stays where it is. `look` finds these as it finds places and areas.
+local CONTROLS = { 'up', 'in', 'out', 'track' }
+local ZOOM = {
+	['in'] = { kind = 'in', item = { name = 'Zoom in' } },
+	out = { kind = 'out', item = { name = 'Zoom out' } },
+	track = { kind = 'track', item = { name = 'Zoom' } },
+}
 
 local function clamp(v, lo, hi)
 	if v < lo then return lo end
@@ -30,6 +41,7 @@ function Core.new(data, on)
 	self.history = {}
 	self.fades = {}         -- how far each area is lit, from 0 to 1
 	self.lifts = {}         -- and each town
+	self.glow = {}          -- and each of the CONTROLS
 	self.age = 0
 	self.dirty = true
 	return self
@@ -45,10 +57,15 @@ function Core:fitting(map)
 	return math.min(self.w / map.width, self.h / map.height)
 end
 
+--- The smallest and the largest scale of a map.
+function Core:range(map)
+	local least = self:fitting(map)
+	return least, math.max(least * 1.5, CLOSEST)
+end
+
 --- Keep a view within bounds: never smaller than the window, never past the sheet's edge.
 function Core:bound(view, map)
-	local least = self:fitting(map)
-	view.s = clamp(view.s, least, math.max(least * 1.5, CLOSEST))
+	view.s = clamp(view.s, self:range(map))
 	local halfW, halfH = self.w / 2 / view.s, self.h / 2 / view.s
 	view.x = map.width <= 2 * halfW and map.width / 2 or clamp(view.x, halfW, map.width - halfW)
 	view.y = map.height <= 2 * halfH and map.height / 2 or clamp(view.y, halfH, map.height - halfH)
@@ -100,6 +117,8 @@ function Core:show(id, view)
 	self.goal = view and self:bound(copy(view), map) or self:whole(map)
 	self.view = copy(self.goal)
 	self.fades, self.lifts, self.over, self.held = {}, {}, nil, nil
+	local out = map.parent and self:get(map.parent)
+	self.way = out and { kind = 'up', item = { name = 'Up to ' .. out.title }, target = out.id } or nil
 	self.dirty = true
 	if self.on.opened then self.on.opened(map) end
 	return true
@@ -127,6 +146,52 @@ end
 --- One level out: from a town to its region, and so on.
 function Core:up()
 	return self.map ~= nil and self.map.parent ~= nil and self:open(self.map.parent)
+end
+
+--- Where the way up is: in the bottom right corner of the view, whatever the map does under it. The outermost map has none.
+--- Left, top, width and height in the view, without the shadow round it.
+function Core:corner()
+	local up = self.data.marks.up
+	local w, h = (up.w - 2 * up.pad) * SIGN, (up.h - 2 * up.pad) * SIGN
+	return self.w - GAP - w, self.h - GAP - h, w, h
+end
+
+--- Where the zoom is: halfway down the left side of the view. Left, top, width and height, and how far
+--- the middle of + and - and the ends of the track are from its own ends.
+function Core:side()
+	local z = self.data.marks.zoom
+	local w, h = (z.w - 2 * z.pad) * SIGN, (z.h - 2 * z.pad) * SIGN
+	return GAP, (self.h - h) / 2, w, h, z.button * SIGN, z.track * SIGN
+end
+
+--- Which of the CONTROLS is at a point of the view, or nil.
+function Core:control(x, y)
+	local left, top, w, h = self:corner()
+	if self.way and x >= left and y >= top and x <= left + w and y <= top + h then return 'up' end
+	local _, track
+	left, top, w, h, _, track = self:side()
+	if x < left or y < top or x > left + w or y > top + h then return nil end
+	return y < top + track - 8 and 'in' or y > top + h - track + 8 and 'out' or 'track'
+end
+
+--- How far the open map is zoomed in, from 0 to 1. Every step of the wheel is as long on the track.
+function Core:zoomed()
+	local least, most = self:range(self.map)
+	return clamp(math.log(self.view.s / least) / math.log(most / least), 0, 1)
+end
+
+--- Zoom to a scale, about the middle of the view.
+function Core:zoomTo(s)
+	self.goal.s = s
+	self:bound(self.goal, self.map)
+	self.dirty = true
+end
+
+--- Zoom to where the track is touched.
+function Core:slide(y)
+	local _, top, _, h, _, track = self:side()
+	local least, most = self:range(self.map)
+	self:zoomTo(least * (most / least) ^ clamp((top + h - track - y) / (h - 2 * track), 0, 1))
 end
 
 --- The maps from the outermost one down to this one.
@@ -204,7 +269,12 @@ end
 
 function Core:look()
 	local now
-	if self.cursor and self.map and not (self.held and self.held.moved) then
+	local on = self.held and self.held.on or self.cursor and self:control(self.cursor.x, self.cursor.y)
+	if self.held and self.held.moved then
+		now = nil
+	elseif on then
+		if on == 'up' then now = self.way else now = ZOOM[on] end
+	elseif self.cursor and self.map then
 		local x, y = self:toSheet(self.cursor.x, self.cursor.y)
 		now = self:find(self.map, x, y, self.view.s)
 	end
@@ -219,15 +289,18 @@ end
 
 function Core:press(x, y, button)
 	self.cursor = { x = x, y = y }
-	self.goal = copy(self.view)
-	self.held = { x = x, y = y, button = button, from = copy(self.view), moved = false }
+	local on = self:control(x, y)
+	if not on then self.goal = copy(self.view) end      -- another press on + adds to the one before
+	self.held = { x = x, y = y, button = button, from = copy(self.view), moved = false, on = on }
+	if on == 'track' and button == 1 then self:slide(y) end
 end
 
 function Core:move(x, y)
 	self.cursor = { x = x, y = y }
 	if self.over then self.dirty = true end     -- its name follows the cursor
 	local held = self.held
-	if held and held.button == 1 then
+	if held and held.on == 'track' and held.button == 1 then self:slide(y) end
+	if held and held.button == 1 and not held.on then
 		local dx, dy = x - held.x, y - held.y
 		if held.moved or math.abs(dx) + math.abs(dy) > DRAG then
 			held.moved = true
@@ -245,6 +318,14 @@ function Core:release(x, y, button)
 	local held = self.held
 	self.held = nil
 	self.cursor = { x = x, y = y }
+	if held and held.on then                    -- nothing under the CONTROLS can be clicked, not even where they do nothing
+		self:look()
+		if button ~= 1 or held.button ~= 1 or self:control(x, y) ~= held.on then return false end
+		if held.on == 'up' then return self:up() end
+		if held.on == 'in' then self:zoomTo(self.goal.s * PRESS) end
+		if held.on == 'out' then self:zoomTo(self.goal.s / PRESS) end
+		return false
+	end
 	if not held or held.moved or held.button ~= button
 		or math.abs(x - held.x) + math.abs(y - held.y) > DRAG then
 		self:look()
@@ -258,7 +339,7 @@ function Core:release(x, y, button)
 end
 
 function Core:leave()
-	if self.held and self.held.moved then return end
+	if self.held and (self.held.moved or self.held.on == 'track') then return end
 	self.cursor, self.held = nil, nil
 	self:look()
 end
@@ -266,7 +347,8 @@ end
 --- Zoom by some notches of the wheel, keeping the spot under the cursor where it is.
 function Core:wheel(notches)
 	if not self.map or self.held then return end
-	local at = self.cursor or { x = self.w / 2, y = self.h / 2 }
+	local at = self.cursor
+	if not at or self:control(at.x, at.y) then at = { x = self.w / 2, y = self.h / 2 } end
 	local goal = self.goal
 	local x = goal.x + (at.x - self.w / 2) / goal.s
 	local y = goal.y + (at.y - self.h / 2) / goal.s
@@ -337,6 +419,9 @@ function Core:update(dt)
 	local over = self.over
 	self:ease(self.fades, self.map.areas, over and over.under, FADE, dt)
 	self:ease(self.lifts, self.map.points, over and over.kind == 'point' and over.index, LIFT, dt)
+	local lit
+	for i, name in ipairs(CONTROLS) do if over and over.kind == name then lit = i end end
+	self:ease(self.glow, CONTROLS, lit, LIFT, dt)
 end
 
 --- Light up number `lit`, which the cursor is over, and let the rest go out.
@@ -350,6 +435,11 @@ function Core:ease(levels, items, lit, speed, dt)
 			self.dirty = true
 		end
 	end
+end
+
+--- How far one of the CONTROLS is lit, from 0 to 1.
+function Core:glowing(control)
+	for i, name in ipairs(CONTROLS) do if name == control then return self.glow[i] or 0 end end
 end
 
 --- How far the open map has come in over the one before it, from 0 to 1.

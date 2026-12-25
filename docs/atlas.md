@@ -1,7 +1,7 @@
 # The clickable atlas
 
 The clickable atlas for OpenMW: Tamriel > province > section or released part > region > town, in the manner of
-World of Warcraft's map. What the cursor is over lights up, a click goes in, and Back or a right-click leads out.
+World of Warcraft's map. What the cursor is over lights up, a click goes in, and the button in the bottom right corner leads out.
 It needs [UI Toolkit](https://www.nexusmods.com/morrowind/mods/60303), and so OpenMW 0.51 or later.
 
     python build_atlas.py                       # from the pictures in images/satellite/
@@ -42,6 +42,20 @@ of the last build, and only one build runs at a time.
 
 What it can't show: the game's own font and window borders, texture filtering, controllers, other mods' keys, and speed.
 
+## The website
+
+https://nvande.github.io/wiki-paper-maps/ is the testing page, made to open fast:
+
+    python publish.py            # the finished atlas, into build/site/
+
+`publish.py` cuts every sheet and town map into tiles of 512 pixels, at each step from a small preview to the full picture, and puts
+the signs and highlights of each map on one small picture, its pack. `Sharp` in `viewer/web/host.js` shows previews and packs first, and
+then fetches the tiles that are in view, as sharp as the screen can show. After that it fetches the previews of the maps next door.
+The testing page has no tiles and takes its pictures whole. `python tests/test_publish.py` tests the cutting.
+
+GitHub Pages serves the branch `gh-pages`, which holds the contents of `build/site/` and nothing else. To see the site beforehand:
+`python -m http.server -d build/site`.
+
 ## In the game
 
 `output/` is the same data directory that the town maps are in. Add it in the launcher, and switch on `UIToolkit.omwscripts` and `TamrielAtlas.omwscripts`.
@@ -50,9 +64,13 @@ What it can't show: the game's own font and window borders, texture filtering, c
 | | |
 | --- | --- |
 | Click | open the section, region or town |
-| Right-click | one level out |
+| Back up, in the bottom right corner | one level out; not on the outermost map |
 | Backspace, Back | the map before, as it was left |
 | Drag, wheel | move, zoom |
+| +, - and the track, on the left | zoom about the middle |
+
+A right-click closes the menu in the game, so it leads one level out on the testing page only.
+`way_up` and `zoom_parts` in `build_atlas.py` draw the button and the zoom. `python build_atlas.py --page` is enough after a change to them.
 
 ## Building
 
@@ -109,6 +127,7 @@ with handlers on the towns themselves, a drag that began on one would never move
 | `build_atlas.py` | puts the atlas together |
 | `viewer/mod/` | the scripts, as they go into the game |
 | `viewer/web/` | the testing page and the imitation of OpenMW |
+| `publish.py` | makes the website |
 | `data/sample-places.json`, `standin.py` | real places and made-up ground, for `--stand-in` and the tests |
 
 | Made by the scripts, safe to delete | |

@@ -9,6 +9,7 @@ maps of regions, provinces and Tamriel, and joins them all into a clickable atla
 | Town maps | `python wikimap.py "Bal Foyen"` | below |
 | Region, province and continent maps | `python atlas.py province morrowind` | `docs/atlas.md` |
 | The clickable atlas and its testing page | `python build_atlas.py` | `docs/atlas.md` |
+| The website | `python publish.py` | `docs/atlas.md` |
 
 ## Folders
 
