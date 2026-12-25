@@ -1,0 +1,340 @@
+Maps adapted from images and place data of the UESPWiki (https://uesp.net), CC BY-SA 2.5
+(https://creativecommons.org/licenses/by-sa/2.5/). The adapted maps are released under the same licence.
+The coasts, borders and cities of Tamriel outside Morrowind, Skyrim and Cyrodiil follow Lady Nerevar's map of Tamriel
+(https://ladynerevar.com).
+
+The maps in this folder are adapted from images on the UESPWiki (https://uesp.net),
+used under CC BY-SA 2.5 (https://creativecommons.org/licenses/by-sa/2.5/).
+The adapted maps are released under the same licence.
+
+- Narsis: https://en.uesp.net/wiki/Tamriel_Rebuilt:Narsis
+  original image: https://images.uesp.net/e/ed/TR3-map-Narsis.jpg
+  banner: https://images.uesp.net/e/e2/MW-banner-House_Hlaalu.png
+- Necrom: Fane District and Upper District: https://en.uesp.net/wiki/Tamriel_Rebuilt:Necrom
+  original image: https://images.uesp.net/2/2b/TR3-map-Necrom_fane_district.png
+  and: https://images.uesp.net/a/aa/TR3-map-Necrom_upper_district.png
+  banner: https://images.uesp.net/d/dd/TR3-banner-Necrom.png
+- Necrom: Charnelworks and Port: https://en.uesp.net/wiki/Tamriel_Rebuilt:Necrom
+  original image: https://images.uesp.net/d/de/TR3-map-Necrom_charnelworks.png
+  banner: https://images.uesp.net/d/dd/TR3-banner-Necrom.png
+- Old Ebonheart: https://en.uesp.net/wiki/Tamriel_Rebuilt:Old_Ebonheart
+  original image: https://images.uesp.net/d/de/TR3-map-Old_Ebonheart.png
+  banner: https://images.uesp.net/2/28/TR3-banner-Old_Ebonheart.png
+- Almas Thirr: https://en.uesp.net/wiki/Tamriel_Rebuilt:Almas_Thirr
+  original image: https://images.uesp.net/d/d9/TR3-map-Almas_Thirr.jpg
+  banner: https://images.uesp.net/7/72/TR3-banner-Almasthirr.png
+- Almas Thirr: Plaza and Upper Waistworks: https://en.uesp.net/wiki/Tamriel_Rebuilt:Almas_Thirr
+  original image: https://images.uesp.net/2/25/TR3-map-Almas_Thirr%2C_Plaza.jpg
+  and: https://images.uesp.net/3/39/TR3-map-Almas_Thirr%2C_Upper_Waistworks.jpg
+  banner: https://images.uesp.net/7/72/TR3-banner-Almasthirr.png
+- Almas Thirr: Lower Waistworks and Canalworks: https://en.uesp.net/wiki/Tamriel_Rebuilt:Almas_Thirr
+  original image: https://images.uesp.net/4/46/TR3-map-Almas_Thirr%2C_Lower_Waistworks.jpg
+  and: https://images.uesp.net/0/00/TR3-map-Almas_Thirr%2C_Canalworks.jpg
+  banner: https://images.uesp.net/7/72/TR3-banner-Almasthirr.png
+- Bal Foyen: https://en.uesp.net/wiki/Tamriel_Rebuilt:Bal_Foyen
+  original image: https://images.uesp.net/5/5a/TR3-map-Bal_Foyen.jpg
+  banner: https://images.uesp.net/a/a5/TR3-banner-Bal_Foyen.png
+- Firewatch: https://en.uesp.net/wiki/Tamriel_Rebuilt:Firewatch
+  original image: https://images.uesp.net/0/0d/TR3-map-Firewatch.jpg
+  banner: https://images.uesp.net/f/fd/TR3-banner-Firewatch.png
+- Port Telvannis: https://en.uesp.net/wiki/Tamriel_Rebuilt:Port_Telvannis
+  original image: https://images.uesp.net/8/8e/TR3-map-town-PortTelvannis1.jpg
+  and: https://images.uesp.net/a/a9/TR3-map-town-PortTelvannis2.jpg
+  banner: https://images.uesp.net/7/78/TR3-banner-Port_Telvannis.png
+- Akamora: https://en.uesp.net/wiki/Tamriel_Rebuilt:Akamora
+  original image: https://images.uesp.net/5/5e/TR3-map-Akamora.png
+  banner: https://images.uesp.net/2/29/TR3-banner-Akamora.png
+- Hlerynhul: https://en.uesp.net/wiki/Tamriel_Rebuilt:Hlerynhul
+  original image: https://images.uesp.net/2/23/TR3-map-Hlerynhul.jpg
+- Llothanis: https://en.uesp.net/wiki/Tamriel_Rebuilt:Llothanis
+  original image: https://images.uesp.net/c/ca/TR3-map-Llothanis.jpg
+  banner: https://images.uesp.net/b/b9/TR3-banner-Llothanis.png
+- Othmura: https://en.uesp.net/wiki/Tamriel_Rebuilt:Othmura
+  original image: https://images.uesp.net/4/4f/TR3-map-Othmura.jpg
+  banner: https://images.uesp.net/c/c1/TR3-banner-Othmura.png
+- Ald Iuval: https://en.uesp.net/wiki/Tamriel_Rebuilt:Ald_Iuval
+  original image: https://images.uesp.net/5/53/TR3-map-Ald_Iuval.jpg
+  banner: https://images.uesp.net/0/03/TR3-banner-waters_march.png
+- Darvonis: https://en.uesp.net/wiki/Tamriel_Rebuilt:Darvonis
+  original image: https://images.uesp.net/8/83/TR3-map-Darvonis.png
+  banner: https://images.uesp.net/1/11/TR3-banner-Darvonis.png
+- Helnim: https://en.uesp.net/wiki/Tamriel_Rebuilt:Helnim
+  original image: https://images.uesp.net/2/23/TR3-map-Helnim.jpeg
+  banner: https://images.uesp.net/a/a7/TR3-banner-Helnim.png
+- Hlan Oek: https://en.uesp.net/wiki/Tamriel_Rebuilt:Hlan_Oek
+  original image: https://images.uesp.net/7/73/TR3-map-Hlan_Oek.jpg
+  banner: https://images.uesp.net/3/3d/TR3-banner-Hlan_Oek.png
+- Nanaav: https://en.uesp.net/wiki/Tamriel_Rebuilt:Nanaav
+  original image: https://images.uesp.net/4/43/TR3-map-town-Nanaav.jpg
+  banner: https://images.uesp.net/9/94/TR3-banner-Nanaav.png
+- Ranyon-ruhn: https://en.uesp.net/wiki/Tamriel_Rebuilt:Ranyon-ruhn
+  original image: https://images.uesp.net/a/a8/TR3-map-Ranyon-ruhn.jpg
+  banner: https://images.uesp.net/c/c3/TR3-banner-Ranyon-ruhn.png
+- Sailen: https://en.uesp.net/wiki/Tamriel_Rebuilt:Sailen
+  original image: https://images.uesp.net/4/41/TR3-map-Sailen.jpg
+  banner: https://images.uesp.net/3/3c/TR3-banner-Sailen.png
+- Tel Muthada: https://en.uesp.net/wiki/Tamriel_Rebuilt:Tel_Muthada
+  original image: https://images.uesp.net/d/d9/TR3-map-town-TelMuthada.jpg
+  banner: https://images.uesp.net/d/de/TR3-banner-Tel_Muthada.png
+- Vhul: https://en.uesp.net/wiki/Tamriel_Rebuilt:Vhul
+  original image: https://images.uesp.net/d/d8/TR3-map-Vhul.png
+  banner: https://images.uesp.net/3/32/TR3-banner-Vhul.png
+- Aimrah: https://en.uesp.net/wiki/Tamriel_Rebuilt:Aimrah
+  original image: https://images.uesp.net/a/ac/TR3-map-Aimrah.jpg
+  banner: https://images.uesp.net/e/e0/TR3-banner-Aimrah.png
+- Alt Bosara: https://en.uesp.net/wiki/Tamriel_Rebuilt:Alt_Bosara
+  original image: https://images.uesp.net/c/cf/TR3-map-Alt_Bosara.jpg
+  banner: https://images.uesp.net/1/17/TR3-banner-Alt_Bosara.png
+- Andar Mok: https://en.uesp.net/wiki/Tamriel_Rebuilt:Andar_Mok
+  original image: https://images.uesp.net/2/2f/TR3-map-Andar_Mok.jpg
+  banner: https://images.uesp.net/c/ca/TR3-banner-Andar_Mok.png
+- Arvud: https://en.uesp.net/wiki/Tamriel_Rebuilt:Arvud
+  original image: https://images.uesp.net/e/e0/TR3-map-Arvud.jpg
+  banner: https://images.uesp.net/c/c3/TR3-banner-Arvud.png
+- Ashamul: https://en.uesp.net/wiki/Tamriel_Rebuilt:Ashamul
+  original image: https://images.uesp.net/2/23/TR3-map-town-Ashamul.jpg
+  banner: https://images.uesp.net/8/87/TR3-banner-Ashamul.png
+- Bahrammu: https://en.uesp.net/wiki/Tamriel_Rebuilt:Bahrammu
+  original image: https://images.uesp.net/1/1b/TR3-map-town-Bahrammu.jpg
+  banner: https://images.uesp.net/6/6a/TR3-banner-Bahrammu.png
+- Baldrahn: https://en.uesp.net/wiki/Tamriel_Rebuilt:Baldrahn
+  original image: https://images.uesp.net/c/cc/TR3-map-town-Baldrahn.jpg
+  banner: https://images.uesp.net/a/a5/TR3-banner-Baldrahn.png
+- Gah Sadrith: https://en.uesp.net/wiki/Tamriel_Rebuilt:Gah_Sadrith
+  original image: https://images.uesp.net/7/75/TR3-map-town-GahSadrith.jpg
+  banner: https://images.uesp.net/5/5f/TR3-banner-Gah_Sadrith.png
+- Hla Bulor: https://en.uesp.net/wiki/Tamriel_Rebuilt:Hla_Bulor
+  original image: https://images.uesp.net/1/11/TR3-map-Hla_Bulor.jpg
+  banner: https://images.uesp.net/c/c2/TR3-banner-Hla_Bulor.png
+- Menaan: https://en.uesp.net/wiki/Tamriel_Rebuilt:Menaan
+  original image: https://images.uesp.net/1/11/TR3-map-Menaan.jpg
+  banner: https://images.uesp.net/7/78/TR3-banner-Menaan.png
+- Nivalis: https://en.uesp.net/wiki/Tamriel_Rebuilt:Nivalis
+  original image: https://images.uesp.net/d/dd/TR3-map-Nivalis.jpg
+- Omaynis: https://en.uesp.net/wiki/Tamriel_Rebuilt:Omaynis
+  original image: https://images.uesp.net/b/b2/TR3-map-Omaynis.jpg
+  banner: https://images.uesp.net/9/95/TR3-banner-omaynis.png
+- Sadrathim: https://en.uesp.net/wiki/Tamriel_Rebuilt:Sadrathim
+  original image: https://images.uesp.net/5/54/TR3-map-Sadrathim.jpg
+- Seitur: https://en.uesp.net/wiki/Tamriel_Rebuilt:Seitur
+  original image: https://images.uesp.net/6/66/TR3-map-Seitur.jpg
+- Teyn: https://en.uesp.net/wiki/Tamriel_Rebuilt:Teyn
+  original image: https://images.uesp.net/6/66/TR3-map-Teyn.jpg
+- Uman: https://en.uesp.net/wiki/Tamriel_Rebuilt:Uman
+  original image: https://images.uesp.net/8/8b/TR3-map-Uman.jpg
+- Roa Dyr: https://en.uesp.net/wiki/Tamriel_Rebuilt:Roa_Dyr
+  original image: https://images.uesp.net/3/3d/TR3-map-Roa_Dyr.jpg
+  banner: https://images.uesp.net/e/ec/TR3-banner-Roa_Dyr.png
+- Tel Mothrivra: https://en.uesp.net/wiki/Tamriel_Rebuilt:Tel_Mothrivra
+  original image: https://images.uesp.net/c/ca/TR3-map-town-TelMothrivra.jpg
+  banner: https://images.uesp.net/a/ae/TR3-banner-Tel_Mothriva.png
+- Tel Ouada: https://en.uesp.net/wiki/Tamriel_Rebuilt:Tel_Ouada
+  original image: https://images.uesp.net/a/a1/TR3-map-town-TelOuada.jpg
+  banner: https://images.uesp.net/5/51/TR3-banner-Tel_Ouada.png
+- Tilmeth: https://en.uesp.net/wiki/Tamriel_Rebuilt:Tilmeth
+  original image: https://images.uesp.net/3/3d/TR3-map-Tilmeth.jpg
+  banner: https://images.uesp.net/2/28/TR3-banner-Tilmeth.png
+- Anvil: https://en.uesp.net/wiki/Project_Tamriel:Cyrodiil/Anvil
+  original image: https://images.uesp.net/a/a5/PC3-map-Anvil.jpg
+  banner: https://images.uesp.net/0/09/TD3-banner-Anvil.png
+- Anvil: Garden Quarter: https://en.uesp.net/wiki/Project_Tamriel:Cyrodiil/Garden_Quarter
+  original image: https://images.uesp.net/b/b3/PC3-map-Anvil_Garden_Quarter.jpg
+  banner: https://images.uesp.net/0/09/TD3-banner-Anvil.png
+- Anvil: Little Arenthia: https://en.uesp.net/wiki/Project_Tamriel:Cyrodiil/Little_Arenthia
+  original image: https://images.uesp.net/2/2f/PC3-map-Anvil_Little_Arenthia.jpg
+  banner: https://images.uesp.net/0/09/TD3-banner-Anvil.png
+- Felms Ithul: https://en.uesp.net/wiki/Tamriel_Rebuilt:Felms_Ithul
+  original image: https://images.uesp.net/8/85/TR3-map-Felms_Ithul.png
+  banner: https://images.uesp.net/2/2d/TR3-banner-Felms_Ithul.png
+- Varon: https://en.uesp.net/wiki/Tamriel_Rebuilt:Varon
+  original image: https://images.uesp.net/3/3c/TR3-map-Varon.jpg
+  banner: https://images.uesp.net/b/b8/TR3-banner-Varon.png
+- Ammar: https://en.uesp.net/wiki/Tamriel_Rebuilt:Ammar
+  original image: https://images.uesp.net/6/60/TR3-map-Ammar.png
+  banner: https://images.uesp.net/4/44/TR3-banner-Ammar.png
+- Dreynim: https://en.uesp.net/wiki/Tamriel_Rebuilt:Dreynim
+  original image: https://images.uesp.net/7/79/TR3-map-Dreynim.jpg
+  banner: https://images.uesp.net/b/bf/TR3-banner-Dreynim.png
+- Vivec: https://en.uesp.net/wiki/Morrowind:Vivec_(city)
+  original image: https://images.uesp.net/9/98/MW-map-Vivec.jpg
+  banner: https://images.uesp.net/9/91/MW-banner-Temple.png
+- Othrenis: https://en.uesp.net/wiki/Tamriel_Rebuilt:Othrenis
+  original image: https://images.uesp.net/9/9b/TR3-map-Othrenis.jpg
+  banner: https://images.uesp.net/6/67/TR3-banner-Othrenis.png
+- Bosmora: https://en.uesp.net/wiki/Tamriel_Rebuilt:Bosmora
+  original image: https://images.uesp.net/e/ee/TR3-map-Bosmora.png
+  banner: https://images.uesp.net/2/20/TR3-banner-Bosmora.png
+- Dondril: https://en.uesp.net/wiki/Tamriel_Rebuilt:Dondril
+  original image: https://images.uesp.net/2/21/TR3-map-Dondril.png
+  banner: https://images.uesp.net/7/79/TR3-banner-dondril.png
+- Enamor Dayn: https://en.uesp.net/wiki/Tamriel_Rebuilt:Enamor_Dayn
+  original image: https://images.uesp.net/1/18/TR3-map-Enamor_Dayn.png
+  banner: https://images.uesp.net/f/fb/TR3-banner-EnamorDayn.png
+- Gorne: https://en.uesp.net/wiki/Tamriel_Rebuilt:Gorne
+  original image: https://images.uesp.net/6/67/TR3-map-Gorne.jpg
+  banner: https://images.uesp.net/9/90/TR3-banner-Gorne.png
+- Idathren: https://en.uesp.net/wiki/Tamriel_Rebuilt:Idathren
+  original image: https://images.uesp.net/9/98/TR3-map-Idathren.jpg
+  banner: https://images.uesp.net/6/69/TR3-banner-Idathren.png
+- Marog: https://en.uesp.net/wiki/Tamriel_Rebuilt:Marog
+  original image: https://images.uesp.net/b/bf/TR3-map-town-Marog.jpg
+  banner: https://images.uesp.net/3/39/TR3-banner-Marog.png
+- Vivec: St. Delyn Canton: https://en.uesp.net/wiki/Morrowind:St._Delyn_Canton
+  original image: https://images.uesp.net/b/b3/MW-map-St._Delyn_Canton.jpg
+  banner: https://images.uesp.net/0/0a/MW-banner-Vivec_St._Delyn.png
+- Anvil: Fort Telodrach: https://en.uesp.net/wiki/Project_Tamriel:Cyrodiil/Fort_Telodrach
+  original image: https://images.uesp.net/a/a6/PC3-map-Anvil_Fort_Telodrach.jpg
+  banner: https://images.uesp.net/3/37/TD3-banner-Imperial_Navy.png
+- Ald'ruhn: https://en.uesp.net/wiki/Morrowind:Ald'ruhn
+  original image: https://images.uesp.net/0/08/MW-map-Ald%27ruhn.jpg
+  banner: https://images.uesp.net/1/1c/MW-banner-House_Redoran.png
+- Anvil: Goldstone: https://en.uesp.net/wiki/Project_Tamriel:Cyrodiil/Goldstone
+  original image: https://images.uesp.net/9/9e/PC3-map-Anvil_Goldstone.jpg
+  banner: https://images.uesp.net/0/09/TD3-banner-Anvil.png
+- Balmora: https://en.uesp.net/wiki/Morrowind:Balmora
+  original image: https://images.uesp.net/c/c4/MW-map-Balmora.jpg
+  banner: https://images.uesp.net/e/e2/MW-banner-House_Hlaalu.png
+- Caldera: https://en.uesp.net/wiki/Morrowind:Caldera
+  original image: https://images.uesp.net/6/65/MW-map-Caldera.jpg
+  banner: https://images.uesp.net/b/b9/MW-banner-Imperial.png
+- Anvil: Marina: https://en.uesp.net/wiki/Project_Tamriel:Cyrodiil/Anvil_Marina
+  original image: https://images.uesp.net/6/68/PC3-map-Anvil_Marina.jpg
+  and: https://images.uesp.net/7/73/PC3-map-Anvil_Marina_Caravan_Stop.jpg
+  banner: https://images.uesp.net/0/09/TD3-banner-Anvil.png
+- Anvil: Port Quarter: https://en.uesp.net/wiki/Project_Tamriel:Cyrodiil/Port_Quarter
+  original image: https://images.uesp.net/7/70/PC3-map-Anvil_Port_Quarter.jpg
+  banner: https://images.uesp.net/0/09/TD3-banner-Anvil.png
+- Molag Mar: Molag Mar and Waistworks: https://en.uesp.net/wiki/Morrowind:Molag_Mar
+  original image: https://images.uesp.net/d/d4/MW-map-Molag_Mar.jpg
+  and: https://images.uesp.net/e/e5/MW-map-Molag_Mar_Waistworks.jpg
+  banner: https://images.uesp.net/9/91/MW-banner-Temple.png
+- Sadrith Mora: https://en.uesp.net/wiki/Morrowind:Sadrith_Mora
+  original image: https://images.uesp.net/4/49/MW-map-Sadrith_Mora.jpg
+  banner: https://images.uesp.net/8/8c/MW-banner-Sadrith_Mora.png
+- Ald Velothi: https://en.uesp.net/wiki/Morrowind:Ald_Velothi
+  original image: https://images.uesp.net/8/83/MW-map-Ald_Velothi.jpg
+  banner: https://images.uesp.net/5/51/MW-banner-Ald_Velothi.png
+- Gnaar Mok: https://en.uesp.net/wiki/Morrowind:Gnaar_Mok
+  original image: https://images.uesp.net/b/b6/MW-map-Gnaar_Mok.jpg
+  banner: https://images.uesp.net/2/2e/MW-banner-Gnaar_Mok.png
+- Gnisis: https://en.uesp.net/wiki/Morrowind:Gnisis
+  original image: https://images.uesp.net/7/79/MW-map-Gnisis.jpg
+  banner: https://images.uesp.net/0/0f/MW-banner-Gnisis.png
+- Hla Oad: https://en.uesp.net/wiki/Morrowind:Hla_Oad
+  original image: https://images.uesp.net/9/91/MW-map-Hla_Oad.jpg
+  banner: https://images.uesp.net/3/33/MW-banner-Hla_Oad.png
+- Khuul: https://en.uesp.net/wiki/Morrowind:Khuul
+  original image: https://images.uesp.net/0/08/MW-map-Khuul.jpg
+  banner: https://images.uesp.net/d/dc/MW-banner-Khuul.png
+- Maar Gan: https://en.uesp.net/wiki/Morrowind:Maar_Gan
+  original image: https://images.uesp.net/4/47/MW-map-Maar_Gan.jpg
+  banner: https://images.uesp.net/1/1c/MW-banner-House_Redoran.png
+- Pelagiad: https://en.uesp.net/wiki/Morrowind:Pelagiad
+  original image: https://images.uesp.net/e/ec/MW-map-Pelagiad.jpg
+  banner: https://images.uesp.net/b/b9/MW-banner-Imperial.png
+- Seyda Neen: https://en.uesp.net/wiki/Morrowind:Seyda_Neen
+  original image: https://images.uesp.net/9/9b/MW-map-Seyda_Neen.jpg
+  banner: https://images.uesp.net/e/e2/MW-banner-House_Hlaalu.png
+- Tel Aruhn: https://en.uesp.net/wiki/Morrowind:Tel_Aruhn
+  original image: https://images.uesp.net/3/35/MW-map-Tel_Aruhn.jpg
+  banner: https://images.uesp.net/c/c7/MW-banner-Tel_Aruhn.png
+- Tel Branora: https://en.uesp.net/wiki/Morrowind:Tel_Branora
+  original image: https://images.uesp.net/3/33/MW-map-Tel_Branora.jpg
+  banner: https://images.uesp.net/8/8d/MW-banner-Tel_Branora.png
+- Tel Mora: https://en.uesp.net/wiki/Morrowind:Tel_Mora
+  original image: https://images.uesp.net/7/7a/MW-map-Tel_Mora.jpg
+  banner: https://images.uesp.net/7/7a/MW-banner-Tel_Mora.png
+- Tel Vos: https://en.uesp.net/wiki/Morrowind:Tel_Vos
+  original image: https://images.uesp.net/1/1b/MW-map-Tel_Vos.jpg
+  banner: https://images.uesp.net/d/d3/MW-banner-Tel_Vos.png
+- Vos: https://en.uesp.net/wiki/Morrowind:Vos
+  original image: https://images.uesp.net/7/74/MW-map-Vos.jpg
+  banner: https://images.uesp.net/8/8b/MW-banner-Vos.png
+- Buckmoth Legion Fort: https://en.uesp.net/wiki/Morrowind:Buckmoth_Legion_Fort
+  original image: https://images.uesp.net/6/6c/MW-map-Buckmoth_Legion_Fort.jpg
+  banner: https://images.uesp.net/b/b9/MW-banner-Imperial.png
+- Moonmoth Legion Fort: https://en.uesp.net/wiki/Morrowind:Moonmoth_Legion_Fort
+  original image: https://images.uesp.net/f/fb/MW-map-Moonmoth_Legion_Fort.jpg
+  banner: https://images.uesp.net/b/b9/MW-banner-Imperial.png
+- Wolverine Hall: https://en.uesp.net/wiki/Morrowind:Wolverine_Hall
+  original image: https://images.uesp.net/b/b2/MW-map-Wolverine_Hall.jpg
+  banner: https://images.uesp.net/b/b9/MW-banner-Imperial.png
+- Indarys Manor: https://en.uesp.net/wiki/Morrowind:Indarys_Manor
+  original image: https://images.uesp.net/2/25/MW-map-Indarys_Manor.jpg
+- Rethan Manor: https://en.uesp.net/wiki/Morrowind:Rethan_Manor
+  original image: https://images.uesp.net/f/fa/MW-map-Rethan_Manor.jpg
+- Tel Uvirith: https://en.uesp.net/wiki/Morrowind:Tel_Uvirith
+  original image: https://images.uesp.net/a/a5/MW-map-Tel_Uvirith.jpg
+- Ahemmusa Camp: https://en.uesp.net/wiki/Morrowind:Ahemmusa_Camp
+  original image: https://images.uesp.net/0/0f/MW-map-Ahemmusa_Camp.jpg
+- Erabenimsun Camp: https://en.uesp.net/wiki/Morrowind:Erabenimsun_Camp
+  original image: https://images.uesp.net/9/9b/MW-map-Erabenimsun_Camp.jpg
+- Urshilaku Camp: https://en.uesp.net/wiki/Morrowind:Urshilaku_Camp
+  original image: https://images.uesp.net/e/e0/MW-map-Urshilaku_Camp.jpg
+- Zainab Camp: https://en.uesp.net/wiki/Morrowind:Zainab_Camp
+  original image: https://images.uesp.net/a/ae/MW-map-Zainab_Camp.jpg
+- Brina Cross: https://en.uesp.net/wiki/Project_Tamriel:Cyrodiil/Brina_Cross
+  original image: https://images.uesp.net/9/93/PC3-map-Brina_Cross.jpg
+  banner: https://images.uesp.net/3/32/TD3-banner-Brina_Cross.png
+- Bodrum: https://en.uesp.net/wiki/Tamriel_Rebuilt:Bodrum
+  original image: https://images.uesp.net/4/4e/TR3-map-Bodrum.jpg
+  banner: https://images.uesp.net/8/84/TR3-banner-Bodrum.png
+- Nan Iban: https://en.uesp.net/wiki/Tamriel_Rebuilt:Nan_Iban
+  original image: https://images.uesp.net/4/49/TR3-map-Nan_Iban.jpg
+  banner: https://images.uesp.net/1/16/TR3-banner-Nan_Iban.png
+- Vivec: St. Olms Canton: https://en.uesp.net/wiki/Morrowind:St._Olms_Canton
+  original image: https://images.uesp.net/9/98/MW-map-St._Olms_Canton.jpg
+  banner: https://images.uesp.net/7/75/MW-banner-Vivec_St._Olms.png
+- Ebonheart: https://en.uesp.net/wiki/Morrowind:Ebonheart
+  original image: https://images.uesp.net/d/db/MW-map-Ebonheart.jpg
+  banner: https://images.uesp.net/b/b9/MW-banner-Imperial.png
+- Dagon Fel: https://en.uesp.net/wiki/Morrowind:Dagon_Fel
+  original image: https://images.uesp.net/3/36/MW-map-Dagon_Fel.jpg
+  banner: https://images.uesp.net/b/b9/MW-banner-Imperial.png
+- Suran: https://en.uesp.net/wiki/Morrowind:Suran
+  original image: https://images.uesp.net/1/1b/MW-map-Suran.jpg
+  banner: https://images.uesp.net/e/e2/MW-banner-House_Hlaalu.png
+- Charach: Charach and Outer: https://en.uesp.net/wiki/Project_Tamriel:Cyrodiil/Charach
+  original image: https://images.uesp.net/5/53/PC3-map-Charach.jpg
+  and: https://images.uesp.net/0/09/PC3-map-Charach_Outer.jpg
+  banner: https://images.uesp.net/d/d5/TD3-banner-Charach.png
+- Hal Sadek: https://en.uesp.net/wiki/Project_Tamriel:Cyrodiil/Hal_Sadek
+  original image: https://images.uesp.net/f/fa/PC3-map-Hal_Sadek.jpg
+  banner: https://images.uesp.net/0/09/TD3-banner-Anvil.png
+- Thresvy: https://en.uesp.net/wiki/Project_Tamriel:Cyrodiil/Thresvy
+  original image: https://images.uesp.net/8/83/PC3-map-Thresvy.jpg
+  banner: https://images.uesp.net/0/09/TD3-banner-Anvil.png
+- Fort Heath: https://en.uesp.net/wiki/Project_Tamriel:Cyrodiil/Fort_Heath
+  original image: https://images.uesp.net/c/cf/PC3-map-Fort_Heath.jpg
+- Karthwasten: https://en.uesp.net/wiki/Project_Tamriel:Skyrim/Karthwasten
+  original image: https://images.uesp.net/6/6d/SHOTN-map-Karthwasten.jpg
+  banner: https://images.uesp.net/b/bd/TD3-banner-Karthwasten.png
+- Karthwasten: Docks: https://en.uesp.net/wiki/Project_Tamriel:Skyrim/Karthwasten
+  original image: https://images.uesp.net/2/24/SHOTN-map-Karthwasten_Docks.jpg
+  banner: https://images.uesp.net/b/bd/TD3-banner-Karthwasten.png
+- Dragonstar: https://en.uesp.net/wiki/Project_Tamriel:Skyrim/Dragonstar
+  original image: https://images.uesp.net/2/2f/SHOTN-map-Dragonstar.jpg
+  banner: https://images.uesp.net/2/2c/TD3-banner-Dragonstar_02.png
+- Karthgad: https://en.uesp.net/wiki/Project_Tamriel:Skyrim/Karthgad
+  original image: https://images.uesp.net/b/bb/SHOTN-map-Karthgad.jpg
+  banner: https://images.uesp.net/f/fc/TD3-banner-Bear_Clan.png
+- Haimtir: https://en.uesp.net/wiki/Project_Tamriel:Skyrim/Haimtir
+  original image: https://images.uesp.net/3/36/SHOTN-map-Haimtir.jpg
+- Ruari: https://en.uesp.net/wiki/Project_Tamriel:Skyrim/Ruari
+  original image: https://images.uesp.net/7/74/SHOTN-map-Ruari_Restored.jpg
+- Gilded-Shield Estate: https://en.uesp.net/wiki/Project_Tamriel:Skyrim/Gilded-Shield_Estate
+  original image: https://images.uesp.net/b/be/SHOTN-map-Gilded-Shield_Manor.jpg
+- Bailcnoss: https://en.uesp.net/wiki/Project_Tamriel:Skyrim/Bailcnoss
+  original image: https://images.uesp.net/6/63/SHOTN-map-Bailcnoss.jpg
+- Criaglorc: https://en.uesp.net/wiki/Project_Tamriel:Skyrim/Criaglorc
+  original image: https://images.uesp.net/b/bb/SHOTN-map-Criaglorc.jpg
+- Mairager: https://en.uesp.net/wiki/Project_Tamriel:Skyrim/Mairager
+  original image: https://images.uesp.net/0/0f/SHOTN-map-Mairager.jpg
+- Merduibh: https://en.uesp.net/wiki/Project_Tamriel:Skyrim/Merduibh
+  original image: https://images.uesp.net/6/61/SHOTN-map-Merduibh.jpg
+- Archad: https://en.uesp.net/wiki/Project_Tamriel:Cyrodiil/Archad
+  original image: https://images.uesp.net/7/7f/PC3-map-Archad.jpg
+  banner: https://images.uesp.net/0/09/TD3-banner-Anvil.png
+- Marav: https://en.uesp.net/wiki/Project_Tamriel:Cyrodiil/Marav
+  original image: https://images.uesp.net/a/aa/PC3-map-Marav.jpg
+  banner: https://images.uesp.net/0/09/TD3-banner-Anvil.png
