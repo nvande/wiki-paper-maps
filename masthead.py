@@ -1747,7 +1747,7 @@ def draw_masthead(name, over, g, theme, rng, fonts):
 if __name__ == "__main__":
     import sys
     from themes import THEMES
-    who, over, theme = dict(anvil=("Kingdom of Anvil", "The Province of Cyrodiil", "anvil"), reach=("The Reach", "The Province of Skyrim", "reach"), skyrim=("Skyrim", "The Province of", "nord"), cyrodiil=("Cyrodiil", "The Province of", "imperial"), tamriel=("Tamriel", "As Far As Is Known", "plain")).get(sys.argv[2] if len(sys.argv) > 2 else "", ("Morrowind", "The Province of", "plain"))
+    who, over, theme = dict(anvil=("Kingdom of Anvil", "The Province of Cyrodiil", "anvil"), reach=("The Reach", "The Province of Skyrim", "reach"), skyrim=("Skyrim", "The Province of", "nord"), cyrodiil=("Cyrodiil", "The Province of", "imperial"), tamriel=("Tamriel", "Starry Heart of Dawn's Beauty", "plain")).get(sys.argv[2] if len(sys.argv) > 2 else "", ("Morrowind", "The Province of", "plain"))
     im = draw_masthead(who, over, 45, THEMES[theme], seeded("x", "masthead"), wm.HERE / "fonts")
     back = Image.new("RGBA", im.size, THEMES[theme].paper + (255,))
     back.alpha_composite(im)

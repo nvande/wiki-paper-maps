@@ -802,6 +802,7 @@ class Chart:
     woods: object = None
     key: bool = False       # a legend, though it isn't a zone
     cloudiness: float = .56 # how much of `cover` lies under cloud
+    hilly: bool = True      # hills and trees read off the picture; not where the ranges were set by hand
     clear: object = None    # the drawing before the clouds came over it
 
     def draw(self, plate, sea, img, theme):
@@ -829,7 +830,7 @@ class Chart:
         if self.wild:
             plate = self.streets(plate, f, theme)
             self.sierra(pen, sea, f, theme, rng, spots, names)
-        if not self.wild or not self.known.all():                # on a province's own sheet the ranges are enough
+        if self.hilly and (not self.wild or not self.known.all()):    # on a province's own sheet the ranges are enough
             self.relief(pen, img, sea, f, theme, rng, spots, names)
         for name, line in self.roads:
             (self.track if name == "track" else self.road)(pen, line, f, theme)
@@ -1544,6 +1545,14 @@ def hooked(chart, water):
 
     def empty_parts(img, wet, plate, sea, views, taken):
         clear = plate if chart.clear is None else chart.clear    # a cloud doesn't stand in anything's way
+        if chart.masthead == "Tamriel" and chart.clouds and not chart.known.all():
+            # The bank round the continent is narrow, and half sea and half paper beneath. It counts as one free
+            # place, and the only one, so that the wind's head sits on the clouds.
+            wide = chart.known.shape[1]                          # they billow out over its edge, and wikimap takes a margin off
+            bank = cv2.distanceTransform(np.uint8(chart.known), cv2.DIST_L2, 5) < .014 * wide
+            bank = cv2.resize(bank.astype(np.float32), sea.shape[::-1], interpolation=cv2.INTER_AREA)
+            free, _, k = before["empty_parts"](img, wet, clear, bank, views, taken + chart.taken)
+            return free, np.ones_like(free), k
         return before["empty_parts"](img, wet, clear, sea, views, taken + chart.taken)
 
     def choose_fillers(rng, theme, rustic, at_sea, on_land, k, most):
@@ -1658,18 +1667,36 @@ def joined(args, source, pictures, plans):
             lay(blocks[w], pic, there=got[2], water=got[1], real=got[2])
     img[~known] = np.median(img[known & ~water][::97], 0)
     if not plans:
-        return finish(args, source, ext, shown, "Tamriel", "As Far As Is Known", "", (img, water, known))
+        return finish(args, source, ext, shown, "Tamriel", "Starry Heart of Dawn's Beauty", "", (img, water, known))
     towns = [Place(n, x, y, 1, 9 if k == "capital" else 10, w) for w in plans for n, x, y, k in FACTS[w]["whole"]["towns"] if k in ("capital", "city")]
     here = {(p.name, p.world) for p in shown}
     shown = [p for p in shown if p.kind in ("city", "town")] + [p for p in towns if (p.name, p.world) not in here] + [Place(n, x, y, 105, v, "") for n, x, y, v in AFAR]
     got = (img, water, known) + ((masks["crags"], masks["woods"]) if masks["crags"].any() else ())
     more = dict(cover=masks["cover"], real=masks["real"], blocks=masks["blocks"], wild=wild)
-    return finish(args, source, ext, shown, "Tamriel", "As Far As Is Known", "", got, (), more)
+    return finish(args, source, ext, shown, "Tamriel", "Starry Heart of Dawn's Beauty", "", got, (), more)
+
+
+def charted(water, places, ext, ppc, reach=8.5):
+    """What of the continent's map is clear of the clouds round it: the land with the sea along its coasts, and round
+    everything that has a name. Beyond lies the open ocean."""
+    small = ext.w * 4, ext.h * 4
+    land = despeck(cv2.resize((~water).astype(np.float32), small, interpolation=cv2.INTER_AREA) > .5, 40 * 16)      # islets don't hold clouds off
+    near = np.uint8(land)
+    for p in places:
+        x, y = ext.pixel(p.x, p.y, 4)
+        if p.kind == "land":                                     # a sea's name is wide; those of lands lie on land
+            cv2.ellipse(near, (round(x), round(y)), (round(.75 * len(p.name) * 4), 6), 0, 0, 360, 1, -1)
+        else:
+            cv2.circle(near, (round(x), round(y)), 6, 1, -1)
+    far = cv2.distanceTransform(1 - near, cv2.DIST_L2, 5) / 4
+    ragged = far + 2.2 * (noise(seeded("Tamriel", "ocean"), small[1], small[0], 40, 3) - .5)
+    open_ = despeck(ragged < reach, 200 * 16, True)              # no lone cloud in a strait
+    return cv2.resize(np.uint8(open_), (ext.w * ppc, ext.h * ppc), interpolation=cv2.INTER_NEAREST) > 0
 
 
 def whole_continent(args, source, path):
     """The continent with all of its land, from images/satellite/tamriel. What the mods have built is laid over it
-    from their own pictures; the rest goes under broken cloud."""
+    from their own pictures; the rest goes under broken cloud, and the ocean all round under a thick bank of it."""
     img = cv2.imread(str(path), cv2.IMREAD_COLOR)
     if img is None:
         raise RuntimeError(f"could not read {path}")
@@ -1721,9 +1748,9 @@ def whole_continent(args, source, path):
     for w in ("cyrodiil", "skyrim"):
         shown += [Place(n, x, y, 1, 9 if k == "capital" else 10, w) for n, x, y, k in FACTS[w]["whole"]["towns"] if k in ("capital", "city") and n not in here]
     shown += [Place(n, x, y, 1, 10.5, "") for n, x, y, _ in EVERYWHERE["towns"]] + [Place(n, x, y, 105, v, "") for n, x, y, v in EVERYWHERE["labels"]]
-    got = (img, water, np.ones(water.shape, bool)) + ((crags, woods) if crags.any() else ())
-    more = dict(cover=~water & ~real & (shore > .7), real=real, blocks=blocks if blocks.any() else None, wild=wild, small=.60, cloudiness=.44)
-    return finish(args, source, ext, shown, "Tamriel", "As Far As Is Known", "", got, (), more)
+    got = (img, water, charted(water, shown, ext, ppc)) + ((crags, woods) if crags.any() else ())
+    more = dict(hilly=False, cover=~water & ~real & (shore > .7), real=real, blocks=blocks if blocks.any() else None, wild=wild, small=.60, cloudiness=.44)
+    return finish(args, source, ext, shown, "Tamriel", "Starry Heart of Dawn's Beauty", "", got, (), more)
 
 
 def whose(names, ext, shape):
@@ -1763,7 +1790,7 @@ def make(args, source):
         wm.log(f"{title}: {len(inside)} places on its page")
     else:
         title = WORLDS[args.name].title if args.scale == "province" else "Tamriel"
-        over, detail = ("The Province of", args.detail or 12.5) if args.scale == "province" else ("As Far As Is Known", args.detail or 12)
+        over, detail = ("The Province of", args.detail or 12.5) if args.scale == "province" else ("Starry Heart of Dawn's Beauty", args.detail or 12)
         if args.scale == "province" and args.name == "cyrodiil":
             title, over, detail = "Kingdom of Anvil", "The Province of Cyrodiil", args.detail or 14     # all there is so far
         if args.plan:

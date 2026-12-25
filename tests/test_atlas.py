@@ -265,6 +265,24 @@ def test_homelands():
     assert not land["skyrim"][int((65 + 40) * 8), int((139 - 60) * 8)] and not land["cyrodiil"][int((65 - 10) * 8), int((139 - 75) * 8)]
 
 
+def test_ocean():
+    """The clouds round the continent keep off its coasts, towns and names, and do lie along the frame."""
+    ext = atlas.Extent(*atlas.EVERYWHERE["satellite"]["cells"])
+    land = np.zeros((ext.h * 8, ext.w * 8), np.uint8)
+    for parts in atlas.masthead.GLOBE["provinces"].values():
+        for q in parts:
+            cv2.fillPoly(land, [np.int32([ext.pixel(x, y, 8) for x, y in q])], 1)
+    land = atlas.despeck(land > 0, 60 * 64)
+    places = [atlas.Place(n, x, y, 1, 10.5, "") for n, x, y, _ in atlas.EVERYWHERE["towns"]] + [atlas.Place(n, x, y, 105, v, "") for n, x, y, v in atlas.EVERYWHERE["labels"]]
+    known = atlas.charted(~land, places, ext, 8)
+    near = cv2.distanceTransform(known.astype(np.uint8), cv2.DIST_L2, 5) / 8
+    assert near[land].min() > 1.3                                # build_atlas.py takes what is nearer for clouded
+    assert all(known[int(y), int(x)] for x, y in (ext.pixel(p.x, p.y, 8) for p in places))
+    rim = np.concatenate([known[0], known[-1], known[:, 0], known[:, -1]])
+    print(f"  {1 - known.mean():.0%} of the sheet and {1 - rim.mean():.0%} of its edge under cloud")
+    assert not any((known[0, 0], known[0, -1], known[-1, 0], known[-1, -1])) and rim.mean() < .4
+
+
 if __name__ == "__main__":
     for name, f in list(globals().items()):
         if name.startswith("test_"):
