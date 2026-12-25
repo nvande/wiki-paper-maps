@@ -50,7 +50,7 @@ What it can't show: the game's own font and window borders, texture filtering, c
 | | |
 | --- | --- |
 | Click | open the section, region or town |
-| Back up, in the bottom right corner | one level out; faint on the outermost map |
+| Back up, in the bottom right corner | one level out; not on the outermost map |
 | Backspace, Back | the map before, as it was left |
 | Drag, wheel | move, zoom |
 | +, - and the track, on the left | zoom about the middle |

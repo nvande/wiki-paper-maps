@@ -163,7 +163,7 @@ def test_ways_out():
 
 
 def test_the_way_up_stays_in_the_corner():
-    """The button in the bottom right corner: one level out, on every map and at every zoom, and never the land under it."""
+    """The button in the bottom right corner: one level out, on every map but the outermost, at every zoom, and never the land under it."""
     g = Game()
 
     def corner():
@@ -193,15 +193,17 @@ def test_the_way_up_stays_in_the_corner():
     assert g.state["map"] == "land"
     press(*corner())
     assert g.state["map"] == "world" and "over" not in g.state
-    press(*corner())                                             # still there, but faint, and there is nowhere to go
-    assert g.state["map"] == "world" and shown("up")[0]["al"] < .5 and not shown("up_lit")
-    g = Game(w=640, h=400)                                       # here the land goes on under it
+    press(*corner())                                             # there is nowhere to go from here, so no button
+    assert g.state["map"] == "world" and not shown("up") and not shown("up_lit")
+    g = Game(w=640, h=400)
     g.press_button("World")
+    g.hover(500, 500)
     for _ in range(12):
         g.g.wheel(1), g.run(.2)
     g.send("mouseMove", *corner()), g.run()
+    assert g.state["over"] == "Other"                            # its corner belongs to the land
     press(*corner())
-    assert g.state["map"] == "world" and "over" not in g.state
+    assert g.state["map"] == "other" and shown("up_lit")       # and the button is back
 
 
 def test_the_zoom_on_the_left():

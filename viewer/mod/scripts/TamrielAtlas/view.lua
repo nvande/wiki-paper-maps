@@ -10,7 +10,6 @@ local BAR = 30          -- height of the row of buttons
 local GROW = 1.16       -- how much larger a town gets under the cursor,
 local MOST = 1.9        -- and at most, where the map is so small that it couldn't be read otherwise
 local READABLE = 13     -- height of a name in pixels
-local IDLE = 0.45       -- how solid the way up is on the outermost map, from which there is none
 local FAINT = 0.5       -- how solid a place is that has no map to open
 
 local View = {}
@@ -173,16 +172,16 @@ function View:draw()
 		local x, y = core:toView(px, py)
 		out[#out + 1] = picture(marks.here, x - 13, y - 13, 26, 26, core:turned())
 	end
-	-- The way up, a scrap of paper that stays in the corner. It lights up like a town.
+	-- The way up, a scrap of paper that stays in the corner of every map but the outermost. It lights up like a town.
 	local left, top, wide, high = core:corner()
-	local lift = core.way and core:glowing('up') or 0
+	local lift = core:glowing('up')
 	local function scrap(texture, alpha)
 		local k = wide / (texture.w - 2 * marks.up.pad) * (1 + 0.05 * lift)
 		local w, h = texture.w * k, texture.h * k
 		out[#out + 1] = picture(texture, left + (wide - w) / 2, top + (high - h) / 2, w, h, alpha)
 	end
-	if lift < 1 then scrap(marks.up, core.way and 1 or IDLE) end
-	if lift > 0 then scrap(marks.up_lit, lift) end
+	if core.way and lift < 1 then scrap(marks.up, 1) end
+	if core.way and lift > 0 then scrap(marks.up_lit, lift) end
 	-- The zoom, another scrap on the left: + and -, and a stone on the track between them.
 	local side, head, across, tall, button, track = core:side()
 	local small = across / (marks.zoom.w - 2 * marks.zoom.pad)

@@ -148,7 +148,7 @@ function Core:up()
 	return self.map ~= nil and self.map.parent ~= nil and self:open(self.map.parent)
 end
 
---- Where the way up is: always in the bottom right corner of the view, whatever the map does under it.
+--- Where the way up is: in the bottom right corner of the view, whatever the map does under it. The outermost map has none.
 --- Left, top, width and height in the view, without the shadow round it.
 function Core:corner()
 	local up = self.data.marks.up
@@ -167,7 +167,7 @@ end
 --- Which of the CONTROLS is at a point of the view, or nil.
 function Core:control(x, y)
 	local left, top, w, h = self:corner()
-	if x >= left and y >= top and x <= left + w and y <= top + h then return 'up' end
+	if self.way and x >= left and y >= top and x <= left + w and y <= top + h then return 'up' end
 	local _, track
 	left, top, w, h, _, track = self:side()
 	if x < left or y < top or x > left + w or y > top + h then return nil end
