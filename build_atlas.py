@@ -5,16 +5,18 @@ OpenMW mod, and a page that runs the same mod in a browser.
 
     python build_atlas.py                       # from the satellite pictures in images/satellite/
     python build_atlas.py --stand-in            # everything on made-up ground, offline
-    python build_atlas.py --serve               # the testing page at localhost:8017, made anew at every reload
+    python build_atlas.py --serve               # the testing page at localhost:8017, made anew at every reload; also while
+                                                # a build is running in another terminal: it shows the sheets drawn so far
     python build_atlas.py --released            # without the parts of Cyrodiil and Skyrim that are only planned
     python build_atlas.py --page                # only the scripts and the page, in a second
+    python build_atlas.py --no-overlay-places   # print the places that can't be clicked into the sheets
     python build_atlas.py --redraw west         # draw this sheet again whatever happened
 
 A sheet is drawn again by itself when its satellite picture, planning map, file in data/ or the options change.
 The mod goes to output/ beside the town maps, the page to test-page/, plain copies to previews/atlas/.
 docs/atlas.md explains the rest.
 """
-import argparse, hashlib, http.server, json, math, pickle, re, shutil
+import argparse, hashlib, http.server, json, math, os, pickle, re, shutil, threading, time
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -32,6 +34,22 @@ LIGHT = 1024                # longest side of a highlight's picture
 TEXTURES = "textures/TamrielAtlas/"
 SHAPE = 1.05, 1.60         # a section's sheet, width to height: a window is wide, so a tall one wastes it
 GOLD, PALE = (214, 138, 26), (255, 236, 176)
+
+
+def sheets_of(args):
+    """Where the finished sheets are kept. Made-up ground has a folder of its own, so trying it costs no real sheet."""
+    return WORK / ("sheets-stand-in" if args.stand_in else "sheets")
+
+
+def pack_of(args):
+    """The folder of the pack of town maps."""
+    return Path(args.pack) if args.pack and Path(args.pack).is_dir() else PACKS / (args.pack or "UESP Paper Maps")
+
+
+def pack_print(args):
+    """Tells one state of the town maps from another, or None if the atlas goes without them."""
+    file = pack_of(args) / "pack.json"
+    return hashlib.sha256(file.read_bytes()).hexdigest() if file.exists() and (args.pack or not args.stand_in) else None
 
 
 def slug(name):
@@ -90,7 +108,7 @@ def caught(atlas, wm, border=None):
             text = {id(im): t for im, t in self.said}
             left = [(im, x, y, text.get(id(im))) for im, x, y in self.names]
             for p, x, y, r in self.spots:
-                im = pen.sprite(2 * r, 2 * r, lambda d, w, h, p=p: atlas.sign(p.kind, d, w, h, theme))
+                im = pen.sprite(2 * r, 2 * r, lambda d, w, h, p=p: atlas.sign(p.mark, d, w, h, theme))
                 parts = [(im, max(0, round(x - r)), max(0, round(y - r)))]
                 far = lambda q: math.hypot(q[1] + q[0].width / 2 - x, q[2] + q[0].height / 2 - y)
                 mine = min((q for q in left if q[3] == p.name), key=far, default=None)
@@ -148,32 +166,44 @@ def section_border(atlas, sections, mine):
     return border
 
 
-class Studio:
-    """Draws sheets with atlas.py, or takes them from build/sheets."""
+class Downloaded:
+    """The wiki as far as it has been downloaded. The build does the downloading; a draft beside it asks for nothing."""
+    note = ""
 
     def __init__(self, args):
+        self.cache = Path(args.cache)
+
+    def get(self, url):
+        return (self.cache / re.sub(r"[^\w.-]+", "_", url.split("://", 1)[1])).read_bytes()       # named as in wikimap.fetch
+
+
+class Studio:
+    """Draws sheets with atlas.py, or takes them from build/sheets. For a draft it only takes them, and downloads nothing."""
+
+    def __init__(self, args, draft=False):
         import atlas, wikimap
-        self.a, self.wm, self.args = atlas, wikimap, args
-        self.keep = WORK / "sheets"
+        self.a, self.wm, self.args, self.draft = atlas, wikimap, args, draft
+        say = (lambda *a: None) if draft else print
+        self.keep = sheets_of(args)
         self.keep.mkdir(parents=True, exist_ok=True)
         self.pictures = {} if args.stand_in else {w: p for w in atlas.WORLDS for p in [atlas.satellite(w)] if p}
         if not args.stand_in:
-            print("Satellite pictures:")
+            say("Satellite pictures:")
             for w in atlas.WORLDS:
-                print(f"  {w:10} {Path(self.pictures[w]).name if w in self.pictures else 'none' + (', so tiles' if args.tiles else ', so it is left out')}")
+                say(f"  {w:10} {Path(self.pictures[w]).name if w in self.pictures else 'none' + (', so tiles' if args.tiles else ', so it is left out')}")
             if "morrowind" not in self.pictures and not args.tiles:
                 raise SystemExit("Put Morrowind's picture in images/satellite/morrowind (see images/README.md), or try --stand-in.")
         self.plans = {} if args.stand_in or args.released else {w: p for w in self.pictures for p in [atlas.planned(w)] if p}
         if self.plans:
-            print("Planning maps, for what isn't released yet:")
+            say("Planning maps, for what isn't released yet:")
             for w, p in self.plans.items():
-                print(f"  {w:10} {Path(p).name}")
+                say(f"  {w:10} {Path(p).name}")
         self.prints = {}
         if args.stand_in or args.sample_places:
             from standin import StandIn
             self.source = StandIn()
         else:
-            self.source = atlas.Wiki(argparse.Namespace(cache=args.cache, refresh=False))
+            self.source = (Downloaded if draft else atlas.Wiki)(argparse.Namespace(cache=args.cache, refresh=False))
         self.places = [p for w in atlas.WORLDS.values() for p in atlas.read_places(self.source, w)]
 
     def options(self, scale, name="", detail=None, released=False):
@@ -196,11 +226,19 @@ class Studio:
                 h.update(Path(self.plans[w]).read_bytes() if w in self.plans else b"")
                 self.prints[w] = h.hexdigest()
         code = [(HERE / f).read_bytes() for f in ("atlas.py", "masthead.py")]
+        if len(worlds) > 1:                                      # the continent has a picture and data of its own
+            code += [Path(p).read_bytes() for p in (HERE / "data" / "globe.json", HERE / "data" / "tamriel.json", self.a.satellite("tamriel")) if p]
         return hashlib.sha256(repr([[self.prints[w] for w in worlds], q.stand_in, q.sample_places, q.max_size, q.theme, q.header, q.weathering, q.fillers, code]).encode()).hexdigest()
 
     def draw(self, ident, work, border=None, worlds=("morrowind",)):
-        """{image, plate, cells, land, points...} for one sheet; `work` does the drawing."""
-        name, print_ = self.keep / f"{ident}.pickle", self.made_from(*worlds)
+        """{image, plate, cells, land, points...} for one sheet; `work` does the drawing. A draft gets None if there is none yet."""
+        name = self.keep / f"{ident}.pickle"
+        if self.draft:
+            try:
+                return pickle.loads(name.read_bytes())
+            except Exception:                                    # not drawn yet, or being written at this moment
+                return None
+        print_ = self.made_from(*worlds)
         if name.exists() and not (self.args.redraw is not None and (not self.args.redraw or ident in self.args.redraw)):
             kept = pickle.loads(name.read_bytes())
             if kept.get("print") == print_:
@@ -220,32 +258,58 @@ class Studio:
         land = cv2.resize((clear & ~water).astype(np.float32), small, interpolation=cv2.INTER_AREA)
         f = chart.small * w / (60 * math.sqrt(w / h))
         out = dict(image=sheet, plate=(x, y, w, h), cells=(chart.ext.x0, chart.ext.y0, chart.ext.x1, chart.ext.y1), land=land,
-                   signs=[(p.name, p.world, x + a, y + b, self.a.SIZES.get(p.kind, self.a.SITE)[0] * f * (1 if p.inside else .8)) for p, a, b in chart.drawn])
-        out.update(print=print_, bare=seen["bare"], tokens=[token(sheet, seen["bare"], p, x, y, a, b, r, parts) for p, a, b, r, parts in chart.tokens], f=f)
+                   signs=[(p.name, p.world, x + a, y + b, p.size * f * (1 if p.inside else .8)) for p, a, b in chart.drawn])
+        out.update(print=print_, bare=seen["bare"], tokens=toned([token(p, x, y, a, b, r, parts) for p, a, b, r, parts in chart.tokens], sheet, seen["bare"]), f=f)
         # What is released of a planned province, on the same raster as the land.
         out["real"] = None if chart.real is None else cv2.resize(chart.real.astype(np.float32), small, interpolation=cv2.INTER_AREA) > .5
-        name.write_bytes(pickle.dumps(out))
+        fresh = name.with_suffix(".new")                         # so that nobody reads half a sheet
+        fresh.write_bytes(pickle.dumps(out))
+        os.replace(fresh, name)
         return out
 
 
-def token(sheet, bare, place, left, top, x, y, r, parts):
-    """A place's sign and name, cut out of the finished sheet."""
+def token(place, left, top, x, y, r, parts):
+    """A place's sign and name as they were drawn, before the paper aged round them."""
     x0, y0 = min(q[1] for q in parts), min(q[2] for q in parts)
     x1, y1 = max(q[1] + q[0].width for q in parts), max(q[2] + q[0].height for q in parts)
     ink = Image.new("RGBA", (x1 - x0, y1 - y0), (0, 0, 0, 0))
     for im, a, b in parts:
         ink.alpha_composite(im, (a - x0, b - y0))
-    box = (left + x0, top + y0, left + x1, top + y1)
-    full, under = (np.asarray(q.crop(box).convert("RGB"), np.float32) for q in (sheet, bare))
-    alpha = np.asarray(ink, np.float32)[..., 3:] / 255 * .94
-    own = np.clip((full - under * (1 - alpha)) / np.maximum(alpha, .08), 0, 255)       # the ink with the paper's tone in it
-    own = np.where(alpha > .3, own, np.asarray(ink, np.float32)[..., :3])
     tag = None
     if len(parts) > 1:
         im, a, b = parts[1]
         tag = left + a, top + b, im.width, im.height
-    return dict(name=place.name, world=place.world, x=left + x, y=top + y, r=r, box=box, tag=tag,
-                image=Image.fromarray(np.dstack([own, alpha * 255]).clip(0, 255).astype(np.uint8), "RGBA"))
+    return dict(name=place.name, world=place.world, dot=place.dot, x=left + x, y=top + y, r=r, box=(left + x0, top + y0, left + x1, top + y1), tag=tag, image=ink)
+
+
+def toned(tokens, sheet, bare):
+    """The places in the tone that ink has on this sheet. It is one even tone, taken from all of them together,
+    so that no stain, fold or line of the paper stays on a sign."""
+    drawn, seen = [], []
+    for t in tokens:
+        q = np.asarray(t["image"], np.float32)
+        solid = q[..., 3] > 250
+        full, under = (np.asarray(v.crop(t["box"]).convert("RGB"), np.float32)[solid] for v in (sheet, bare))
+        drawn.append(q[solid][:, :3])
+        seen.append((full - under * .06) / .94)                  # the sheet has its ink at 94%
+    if not drawn or not sum(map(len, drawn)):
+        return tokens
+    drawn, seen = np.concatenate(drawn), np.concatenate(seen)
+    tone = []
+    for c in range(3):
+        # Signs are drawn in a few flat colours. The middle of what became of each is what most of it looks like, stains or not.
+        flat, n = np.unique(drawn[:, c], return_counts=True)
+        flat, n = flat[n >= .01 * n.sum()], n[n >= .01 * n.sum()]
+        now = np.array([np.median(seen[drawn[:, c] == v, c]) for v in flat])
+        k, d = np.polyfit(flat, now, 1, w=np.sqrt(n)) if len(flat) > 1 and np.ptp(flat) > 20 else (1.0, float(np.median(seen[:, c] - drawn[:, c])))
+        tone.append((k, d))
+    k, d = np.float32(tone).T
+    out = []
+    for t in tokens:
+        q = np.asarray(t["image"], np.float32)
+        rgb = np.clip(q[..., :3] * k + d, 0, 255)
+        out.append(dict(t, image=Image.fromarray(np.dstack([rgb, q[..., 3]]).round().astype(np.uint8), "RGBA")))
+    return out
 
 
 def lifted(image, f):
@@ -269,7 +333,7 @@ def lifted(image, f):
     drop = cv2.warpAffine(soft(body, .10), np.float32([[1, 0, .07 * f], [0, 1, .11 * f]]), a.shape[::-1])
     still = stack((flat((52, 30, 14)), drop * .34), (flat((250, 238, 206)), soft(body, .04) * .62), (rgb, a))
     halo = np.clip(soft(grow(a, .26), .16) * 1.15, 0, 1)
-    bright = np.where(rgb.max(2, keepdims=True) > 90, 255 - (255 - rgb) * .62, rgb * .8)        # fills shine, ink stays ink
+    bright = np.where(rgb.max(2, keepdims=True) > 90, np.minimum(rgb * 1.3, 255), rgb * .8)        # fills shine in their own colour, ink stays ink
     lit = stack((flat(GOLD), halo * .92), (flat((255, 246, 208)), soft(grow(a, .13), .06) * .96), (bright, np.clip(a * 1.06, 0, 1)))
     return still, lit, pad
 
@@ -408,18 +472,26 @@ def lookup(own, land, ext):
 # --------------------------------------------------------------------------
 
 class Atlas:
-    def __init__(self, args):
-        self.args, self.maps, self.pictures = args, {}, {}
-        self.mod, self.page = WORK / "new" / "mod", WORK / "new" / "page"        # moved into place once all of it is done
-        for d in (self.mod / TEXTURES, self.page / "img"):
-            shutil.rmtree(d, ignore_errors=True)
-            d.mkdir(parents=True)
+    """Puts the sheets together. A `draft` is made of those that are there already, for the testing page only: the others are
+    blank sheets, and nothing outside its own folder in build/ is written. What it makes of a sheet is kept for the next time."""
+
+    def __init__(self, args, draft=False):
+        self.args, self.draft, self.maps, self.pictures, self.later = args, draft, {}, {}, {}
+        if draft:
+            self.page = WORK / ("draft-stand-in" if args.stand_in else "draft")
+            (self.page / "img").mkdir(parents=True, exist_ok=True)
+        else:
+            self.mod, self.page = WORK / "new" / "mod", WORK / "new" / "page"    # moved into place once all of it is done
+            for d in (self.mod / TEXTURES, self.page / "img"):
+                shutil.rmtree(d, ignore_errors=True)
+                d.mkdir(parents=True)
         import wikimap
         self.wm = wikimap
 
     def texture(self, name, im):
         """Save a picture for both; returns what core.lua needs to know of it."""
-        self.wm.save_texture(im, self.mod / TEXTURES / f"{name}.dds")
+        if not self.draft:
+            self.wm.save_texture(im, self.mod / TEXTURES / f"{name}.dds")
         web = im
         if max(im.size) > self.args.web_size:
             q = self.args.web_size / max(im.size)
@@ -428,12 +500,40 @@ class Atlas:
         self.pictures[TEXTURES + f"{name}.dds"] = f"img/{name}.webp"
         return dict(path=TEXTURES + f"{name}.dds", w=im.width, h=im.height)
 
+    def put(self, s, ident, title, parent, work, lay=None, border=None, worlds=("morrowind",)):
+        """Have a sheet drawn and add it. `lay` gets the drawn sheet and returns the `areas` and `own` of `add`."""
+        note, stamp = self.page / f"{ident}.json", None
+        if self.draft:
+            file = s.keep / f"{ident}.pickle"
+            stamp = [file.stat().st_mtime_ns, file.stat().st_size, self.basis] if file.exists() else None
+            kept = json.loads(note.read_text("utf8")) if stamp and note.exists() else {}
+            if kept.get("stamp") == stamp and stamp:
+                self.maps[ident] = kept["map"]
+                self.pictures.update(kept["pictures"])
+                self.old += kept["print"] != s.made_from(*worlds)
+                return
+        d = s.draw(ident, work, border, worlds)
+        if d is None:
+            self.maps[ident] = dict(id=ident, title=title, parent=parent, texture=self.blank, width=self.blank["w"], height=self.blank["h"], waiting=True)
+            return
+        before, self.pictures = self.pictures, {}
+        m = self.add(ident, title, parent, d, *(lay(d) if lay else ()))
+        if self.draft:
+            print(f"  {title}")
+            self.old += d.get("print") != s.made_from(*worlds)
+            note.write_text(json.dumps(dict(stamp=stamp, print=d.get("print"), map=m, pictures=self.pictures)), "utf8")
+        self.pictures = {**before, **self.pictures}
+
     def add(self, ident, title, parent, drawn, areas=(), own=None):
         """One sheet. `areas` are (name, target, strength) in the order of the numbers in `own`.
 
-        Places that have a map of their own are left off the sheet and come as pieces that lie on top of it.
+        Places are left off the sheet and come as pieces that lie on top of it. Those without a map of their own
+        can't be clicked, so they are black and white and have no lit picture; with --no-overlay-places they are printed in the sheet.
+        Nor can Tamriel's dots, but they keep their colour, and a click on one goes to the land under it.
         """
-        im, ext, pieces = drawn["image"], Box(drawn["cells"]), [t for t in drawn["tokens"] if t["name"] in self.town_maps]
+        im, ext, used = drawn["image"], Box(drawn["cells"]), set()
+        opens = lambda t: None if t.get("dot") else self.town_maps.get(t["name"])
+        pieces = [t for t in drawn["tokens"] if self.args.overlay_places or opens(t)]
         if pieces:
             im = im.copy()
             for t in pieces:
@@ -452,18 +552,21 @@ class Atlas:
         if m["areas"]:
             m["grid"] = lookup(order[own], drawn["land"], ext)
         for t in pieces:
-            still, lit, pad = lifted(t["image"], drawn["f"])
-            name = f"{ident}_at_{slug(t['name'])}"
-            m["points"].append(dict(name=t["name"], x=round(t["x"], 1), y=round(t["y"], 1), r=round(t["r"], 1), target=slug_id(self.town_maps[t["name"]][0][0]),
+            maps, dot, name = opens(t), t.get("dot"), f"{ident}_at_{slug(t['name'])}"
+            still, lit, pad = lifted(t["image"] if maps or dot else t["image"].convert("LA").convert("RGBA"), drawn["f"])
+            while name in used:                                  # two places of one name
+                name += "_"
+            used.add(name)
+            m["points"].append(dict(name=t["name"], x=round(t["x"], 1), y=round(t["y"], 1), r=round(t["r"], 1), target=slug_id(maps[0][0]) if maps else None, dot=dot or None,
                                     tag=dict(zip("xywh", t["tag"])) if t["tag"] else None,
-                                    piece=dict(still=self.texture(name, still), lit=self.texture(name + "_lit", lit), x=t["box"][0] - pad, y=t["box"][1] - pad, w=still.width, h=still.height)))
+                                    piece=dict(still=self.texture(name, still), lit=self.texture(name + "_lit", lit) if maps else None, x=t["box"][0] - pad, y=t["box"][1] - pad, w=still.width, h=still.height)))
         self.maps[ident] = m
         return m
 
     def towns(self):
         """The town maps of a pack made by wikimap.py, or a few made-up ones: {town: [(ident, title, texture, width, height)]}."""
         out = {}
-        folder = Path(self.args.pack) if self.args.pack and Path(self.args.pack).is_dir() else PACKS / (self.args.pack or "UESP Paper Maps")
+        folder = pack_of(self.args)
         if self.args.pack and not (folder / "pack.json").exists():
             raise SystemExit(f"there is no pack.json in {folder}; make the town maps with wikimap.py first")
         if self.args.pack or not self.args.stand_in and (folder / "pack.json").exists():
@@ -473,11 +576,12 @@ class Atlas:
                 town, _, part = it["name"].partition(":")
                 path = f"{folder.parent.name}/{folder.name}/{it['file']}"
                 shown = Path(self.args.town_previews or HERE / "previews") / (Path(it["file"]).stem + ".png")
-                if shown.exists():
-                    im = Image.open(shown).convert("RGBA")
-                    im.thumbnail((self.args.web_size,) * 2)
-                    im.save(self.page / "img" / f"town_{slug(ident)}.webp", quality=82)
-                    self.pictures[path] = f"img/town_{slug(ident)}.webp"
+                shown = next((p for p in (shown, folder / it["file"]) if p.exists()), None)
+                if shown:
+                    name = f"img/town_{slug(ident)}.webp"
+                    self.pictures[path], self.later[name] = name, (shown, it["width"], it["height"])
+                    if not self.draft:
+                        self.town_picture(name)
                 out.setdefault(town, []).append((bool(part), ident, town + (f":{part}" if part else ""), dict(path=path, w=it["width"], h=it["height"]), it["width"], it["height"]))
         elif self.args.stand_in or self.args.blank_towns:
             for name in ("Old Ebonheart", "Almas Thirr", "Vivec: Foreign Quarter", "Vivec: Temple", "Vivec: Arena", "Narsis", "Necrom", "Balmora", "Anvil", "Karthwasten"):
@@ -485,13 +589,29 @@ class Atlas:
                 out.setdefault(name.split(":")[0], []).append((":" in name, "town_" + slug(name), name, self.texture("town_" + slug(name), im), im.width, im.height))
         return {t: [v[1:] for v in sorted(q, key=lambda v: (v[0], v[2]))] for t, q in out.items()}
 
-    def placeholder(self, name):
+    def town_picture(self, name):
+        """Make the page's picture of a town map, from its preview or from the mod's own texture. A draft does so when it is asked for."""
+        if name not in self.later:
+            return
+        source, w, h = self.later[name]
+        out = self.page / name
+        if out.exists() and out.stat().st_mtime_ns > source.stat().st_mtime_ns:
+            return
+        im = Image.open(source).convert("RGBA")
+        if source.suffix == ".dds":                              # the map is at the top left of a larger canvas
+            im = im.crop((0, 0, w, h))
+        im.thumbnail((self.args.web_size,) * 2)
+        fresh = out.with_suffix(f".{threading.get_ident()}")
+        im.save(fresh, "WEBP", quality=82)
+        os.replace(fresh, out)
+
+    def placeholder(self, name, line="The town map from wikimap.py goes here"):
         from themes import THEMES, make_paper, vary
         t, w, h = THEMES["plain"], 1400, 900
         rgb, alpha = make_paper(t, vary(t, name), name, h, w, 40)
         im = Image.fromarray((np.dstack([rgb, alpha]) * 255).astype(np.uint8), "RGBA")
         pen = self.wm.Pen(w, h, t)
-        for y, text, face, size in ((h * .44, name, "caps", 96), (h * .56, "The town map from wikimap.py goes here", "italic", 40)):
+        for y, text, face, size in ((h * .44, name, "caps", 96), (h * .56, line, "italic", 40)):
             pen.d.text((w / 2, y), text, font=pen.font(face, size), fill=t.ink, anchor="mm")
         im.alpha_composite(pen.im)
         return im
@@ -504,52 +624,53 @@ class Atlas:
             d.polygon([(64 * k, (64 - r) * k), ((64 + r) * k, 64 * k), (64 * k, (64 + r) * k), ((64 - r) * k, 64 * k)], fill=c)
         return dict(here=self.texture("here", here.resize((n, n), Image.LANCZOS)))
 
-    def build(self):
-        s = Studio(self.args)
+    def gather(self):
+        """All that the page and the mod need to know, with every sheet drawn or, in a draft, looked for."""
+        if not hasattr(self, "studio"):                          # a draft is gathered again and again
+            self.pack = pack_print(self.args)
+            self.studio, self.town_maps = Studio(self.args, self.draft), self.towns()
+        s, self.maps, self.old = self.studio, {}, 0
         plan = s.a.FACTS["morrowind"]
         sections = plan["sections"]
         released = dict(cyrodiil=("anvil", "Kingdom of Anvil"), skyrim=("reach", "The Reach"))         # all that is built of them so far
-        drawings, self.town_maps = {}, self.towns()
         by_world = {w: [p for p in s.places if p.world == w] for w in s.a.WORLDS}
-
-        def sheet(ident, work, border=None, worlds=("morrowind",)):
-            drawings[ident] = s.draw(ident, work, border, worlds)
-            return drawings[ident]
+        regions = {q["id"]: self.regions(s, plan["regions"].get(q["id"], [])) for q in sections}
+        if self.draft:
+            self.blank = self.texture("waiting", self.placeholder("Still being drawn", "Reload the page in a while"))
+            files = [Path(__file__)] + [HERE / "data" / f"{w}.json" for w in (*s.a.WORLDS, "globe", "tamriel")]
+            links = {t: slug_id(v[0][0]) for t, v in self.town_maps.items()}
+            self.basis = hashlib.sha256(repr([[f.read_bytes() for f in files], links, {k: list(v) for k, v in regions.items()}, sorted(s.pictures), sorted(s.plans), self.args.web_size, self.args.overlay_places]).encode()).hexdigest()
 
         # The provinces, and the continent round them if there are tiles for it.
         ground = [w for w in s.a.WORLDS if self.args.stand_in or self.args.tiles or w in s.pictures]
         whole = len(ground) > 1
-        province = lambda name: sheet(name, lambda: s.a.make(s.options("province", name), s.source), worlds=(name,))
-        provinces = ground
-        for w in provinces:
-            province(w)
-        root = "morrowind"
+        root = "tamriel" if whole else "morrowind"
         if whole:
-            root = "tamriel"
-            d = sheet("tamriel", lambda: s.a.make(s.options("continent"), s.source), worlds=tuple(ground))
-            ext, shape = Box(d["cells"]), d["land"].shape
-            if s.plans:                                          # their borders are known
-                own = np.uint8(d["real"]) * (ground.index("morrowind") + 1)
-                for w in s.plans:
-                    own[s.a.homeland(w, s.a.Extent(*d["cells"]), shape)] = ground.index(w) + 1
-            else:
-                own = owner_by_nearest([by_world[w] for w in ground], [], ext, shape, 14)
-            self.add("tamriel", "Tamriel", None, d, [(s.a.WORLDS[w].title, w, 1) for w in ground], own)
-        for w in provinces[1:]:
-            ident, title = released[w]
-            if w not in s.plans:
-                self.add(w, title, root, drawings[w])
-                continue
-            d = drawings[w]                                      # the whole province, and what is released of it one level further in
-            self.add(w, s.a.WORLDS[w].title, root, d, [(title, ident, 1)], np.uint8(d["real"]))
-            d = sheet(ident, lambda: s.a.make(s.options("province", w, released=True), s.source), worlds=(w,))
-            self.add(ident, title, w, d)
+            def lay(d):
+                ext, shape = Box(d["cells"]), d["land"].shape
+                if len(s.pictures) > 1 and s.a.satellite("tamriel"):       # every province to its borders
+                    own = s.a.whose(ground, s.a.Extent(*d["cells"]), shape)
+                elif s.plans:                                    # their borders are known
+                    own = np.uint8(d["real"]) * (ground.index("morrowind") + 1)
+                    for w in s.plans:
+                        own[s.a.homeland(w, s.a.Extent(*d["cells"]), shape)] = ground.index(w) + 1
+                else:
+                    own = owner_by_nearest([by_world[w] for w in ground], [], ext, shape, 14)
+                return [(s.a.WORLDS[w].title, w, 1) for w in ground], own
+            self.put(s, "tamriel", "Tamriel", None, lambda: s.a.make(s.options("continent"), s.source), lay, worlds=tuple(ground))
 
         # Morrowind and its sections.
-        d = drawings["morrowind"]
-        own = owner_of_sections(sections, Box(d["cells"]), d["land"].shape)
-        self.add("morrowind", "Morrowind", "tamriel" if whole else None, d, [(q["title"], q["id"], 1) for q in sections], own)
-        regions = {q["id"]: self.regions(s, plan["regions"].get(q["id"], [])) for q in sections}
+        self.put(s, "morrowind", "Morrowind", "tamriel" if whole else None, lambda: s.a.make(s.options("province", "morrowind"), s.source),
+                 lambda d: ([(q["title"], q["id"], 1) for q in sections], owner_of_sections(sections, Box(d["cells"]), d["land"].shape)))
+        for w in ground[1:]:
+            ident, title = released[w]
+            work = lambda **k: s.a.make(s.options("province", w, **k), s.source)
+            if w not in s.plans:
+                self.put(s, w, title, root, work, worlds=(w,))
+                continue
+            # The whole province, and what is released of it one level further in.
+            self.put(s, w, s.a.WORLDS[w].title, root, work, lambda d: ([(title, ident, 1)], np.uint8(d["real"])), worlds=(w,))
+            self.put(s, ident, title, w, lambda: work(released=True), worlds=(w,))
         for n, q in enumerate(sections):
             def work(n=n, q=q):
                 ours = by_world["morrowind"]
@@ -565,32 +686,34 @@ class Atlas:
                     got = s.a.mosaic(s.source, ext, z, [s.a.WORLDS["morrowind"]], ours)
                 shown = [p for p in ours if p.level <= (13 if p.inside else 11.5) and ext.x0 <= p.x <= ext.x1 and ext.y0 <= p.y <= ext.y1]
                 return s.a.finish(o, s.source, ext, shown, q["title"], "Morrowind", "", got)
-            d = sheet(q["id"], work, section_border(s.a, sections, n))
-            ext, shape = Box(d["cells"]), d["land"].shape
-            own = owner_of_sections(sections, ext, shape)
-            near = [(v["title"], v["id"], .75) for i, v in enumerate(sections) if i != n]      # the neighbours along the edge
-            number = np.zeros(256, np.uint8)
-            for k, i in enumerate((i for i in range(len(sections)) if i != n), 1):
-                number[i + 1] = k
-            areas, own = list(near), np.where(own == n + 1, 0, number[own])
-            if regions[q["id"]]:
-                names = list(regions[q["id"]])
-                inner = owner_by_nearest(list(regions[q["id"]].values()), [p for p in by_world["morrowind"] if not any(p in v for v in regions[q["id"]].values())], ext, shape, 4.5)
-                own = np.where((own == 0) & (inner > 0), inner + len(near), own).astype(np.uint8)
-                areas += [(name, slug(name), 1) for name in names]
-            self.add(q["id"], q["title"], "morrowind", d, areas, own)
+
+            def lay(d, n=n, inner=regions[q["id"]]):
+                ext, shape = Box(d["cells"]), d["land"].shape
+                own = owner_of_sections(sections, ext, shape)
+                near = [(v["title"], v["id"], .75) for i, v in enumerate(sections) if i != n]      # the neighbours along the edge
+                number = np.zeros(256, np.uint8)
+                for k, i in enumerate((i for i in range(len(sections)) if i != n), 1):
+                    number[i + 1] = k
+                areas, own = list(near), np.where(own == n + 1, 0, number[own])
+                if inner:
+                    mine = owner_by_nearest(list(inner.values()), [p for p in by_world["morrowind"] if not any(p in v for v in inner.values())], ext, shape, 4.5)
+                    own = np.where((own == 0) & (mine > 0), mine + len(near), own).astype(np.uint8)
+                    areas += [(name, slug(name), 1) for name in inner]
+                return areas, own
+            self.put(s, q["id"], q["title"], "morrowind", work, lay, section_border(s.a, sections, n))
             for name in regions[q["id"]]:
-                d = sheet(slug(name), lambda: s.a.make(s.options("zone", name), s.source))
-                self.add(slug(name), name, q["id"], d)
+                self.put(s, slug(name), name, q["id"], lambda: s.a.make(s.options("zone", name), s.source))
+        drawn = sum(not m.get("waiting") for m in self.maps.values()), len(self.maps)
 
         # Towns hang from the closest map that shows them.
         towns = self.town_maps
         depth = lambda i: 0 if not self.maps[i]["parent"] else 1 + depth(self.maps[i]["parent"])
         sheets = list(self.maps.items())
         for town, set_ in towns.items():
-            homes = [i for i, m in sheets if any(p["name"] == town for p in m["points"])]
+            homes = [i for i, m in sheets if any(p["name"] == town and p["target"] for p in m.get("points", []))]
             if not homes:
-                print(f"  {town} has a map but stands on none of the sheets, so nothing opens it")
+                if not self.draft:
+                    print(f"  {town} has a map but isn't on any sheet that would open it")
                 continue
             ids = [slug_id(v[0]) for v in set_]
             for ident, title, texture, w, h in set_:
@@ -598,15 +721,23 @@ class Atlas:
         data = dict(root=root, maps=self.maps, marks=self.marks())
         check(data)
         spots = sorted(({"name": p.name, "x": round(p.x, 2), "y": round(p.y, 2)} for p in s.places if p.level <= 11.5 and p.kind in ("city", "town")), key=lambda p: p["name"])
-        note = self.args.stand_in
+        made = dict(data=data, pictures=dict(self.pictures), places=spots, pack=self.pack, standin=bool(self.args.stand_in),
+                    blank=bool(self.args.blank_towns and not (PACKS / "UESP Paper Maps" / "pack.json").exists() and not self.args.pack))
+        if self.draft:
+            made["draft"] = dict(done=drawn[0], total=drawn[1], old=self.old)
+        return json.loads(json.dumps(made))                      # plain numbers only, as Lua can't read numpy's
+
+    def build(self):
+        made = self.gather()
         for new, old in ((self.mod / TEXTURES, MOD / TEXTURES), (self.page / "img", PAGE / "img")):
             shutil.rmtree(old, ignore_errors=True)
             old.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(new), str(old))
         shutil.rmtree(WORK / "new", ignore_errors=True)
-        (WORK / "atlas.json").write_text(json.dumps(dict(data=data, pictures=self.pictures, places=spots, standin=bool(note), blank=bool(self.args.blank_towns and not (PACKS / "UESP Paper Maps" / "pack.json").exists() and not self.args.pack))), "utf8")
+        (WORK / "atlas.json").write_text(json.dumps(made), "utf8")
         (MOD / TEXTURES / "CREDITS.txt").write_text("Maps adapted from images and place data of the UESPWiki (https://uesp.net), CC BY-SA 2.5\n"
-                                              "(https://creativecommons.org/licenses/by-sa/2.5/). The adapted maps are released under the same licence.\n", "utf8")
+                                              "(https://creativecommons.org/licenses/by-sa/2.5/). The adapted maps are released under the same licence.\n"
+                                              + ("The coasts, borders and cities of Tamriel outside Morrowind, Skyrim and Cyrodiil follow Lady Nerevar's map of Tamriel\n(https://ladynerevar.com).\n" if s.a.satellite("tamriel") else ""), "utf8")
 
     def regions(self, s, names):
         """{region: its places} for the regions whose pages can be read."""
@@ -618,7 +749,7 @@ class Atlas:
             except Exception as e:                               # the others may be fine
                 lost.append(f"{name} ({e})" if not self.args.stand_in else name)
         if lost:
-            print(f"  regions left out, as their pages couldn't be used: {', '.join(lost)}")
+            (print if not self.draft else str)(f"  regions left out, as their pages couldn't be used: {', '.join(lost)}")
         return out
 
 
@@ -657,43 +788,116 @@ def lua(v, deep=0):
     return "{\n" + "".join("\t" * (deep + 1) + f"{k} = {lua(q, deep + 1)},\n" for k, q in items) + "\t" * deep + "}"
 
 
+def data_lua(made):
+    return ("-- Written by build_atlas.py. Sheets are measured in pixels, `cells` in game cells: west, south, east, north.\nreturn " + lua(made["data"]) + "\n")
+
+
 def scripts():
     """The mod's own Lua, and its data written as Lua."""
     made = json.loads((WORK / "atlas.json").read_text("utf8"))
     out = MOD
     shutil.copytree(HERE / "viewer" / "mod", out, dirs_exist_ok=True)
-    (out / "scripts" / "TamrielAtlas" / "data.lua").write_text("-- Written by build_atlas.py. Sheets are measured in pixels, `cells` in game cells: west, south, east, north.\nreturn " + lua(made["data"]) + "\n", "utf8")
+    (out / "scripts" / "TamrielAtlas" / "data.lua").write_text(data_lua(made), "utf8")
     return made
 
 
-def write_page():
-    """page/index.html: the mod's scripts, a stand-in for OpenMW, and the tools round them."""
-    made = scripts()
-    web, at = HERE / "viewer" / "web", MOD / "scripts" / "TamrielAtlas"
-    code = {f"scripts.TamrielAtlas.{n}": (at / f"{n}.lua").read_text("utf8") for n in ("core", "view", "player", "data")}
+def write_page(made=None, folder=None):
+    """index.html: the mod's scripts, a stand-in for OpenMW, and the tools round them. Without `made`, the finished
+    atlas is written, mod and page; a draft only gets its page."""
+    made, folder = made or scripts(), folder or PAGE
+    web, at = HERE / "viewer" / "web", HERE / "viewer" / "mod" / "scripts" / "TamrielAtlas"
+    code = {f"scripts.TamrielAtlas.{n}": (at / f"{n}.lua").read_text("utf8") for n in ("core", "view", "player")}
+    code["scripts.TamrielAtlas.data"] = data_lua(made)
     fill = dict(HOST=(web / "host.js").read_text("utf8"),
                 CODE=json.dumps(dict(shim=(web / "shim.lua").read_text("utf8"), modules=code)),
                 ATLAS=json.dumps(made, separators=(",", ":")))
     html = (web / "page.html").read_text("utf8")
     for k, v in fill.items():
         html = html.replace(f"/*{k}*/", v.replace("</script", "<\\/script"))
-    (PAGE / "img").mkdir(parents=True, exist_ok=True)
+    (folder / "img").mkdir(parents=True, exist_ok=True)
     scene = next((p for p in sorted((HERE / "images" / "test-page").glob("*")) if p.suffix.lower() in (".webp", ".png", ".jpg", ".jpeg")), None)
     if scene:                                                    # any screenshot will do
-        Image.open(scene).convert("RGB").save(PAGE / "img" / "backdrop.webp", quality=88)
-    (PAGE / "body.html").write_text(html, "utf8")       # for publishing, where the head is added
-    (PAGE / "index.html").write_text('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n' + html, "utf8")
+        Image.open(scene).convert("RGB").save(folder / "img" / "backdrop.webp", quality=88)
+    (folder / "body.html").write_text(html, "utf8")       # for publishing, where the head is added
+    (folder / "index.html").write_text('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n' + html, "utf8")
 
 
-def serve(port=8017):
+NOTHING_YET = """<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="refresh" content="5"><title>Tamriel atlas test bench</title>
+<body style="margin:0;padding:4em 2em;background:#452a24;color:#f6e9d8;font:20px/1.5 system-ui,sans-serif"><h1>No map is finished yet</h1>
+<p>Run <code>python build_atlas.py%s</code> in another terminal, if it isn't running. This page opens by itself when the first map is drawn.</p>"""
+
+
+class Draft:
+    """The atlas as far as it has been drawn, for looking at while the rest is being made."""
+
+    def __init__(self, args):
+        self.args, self.atlas, self.made, self.seen = args, None, None, None
+
+    def sheets(self):
+        out = []
+        for p in sorted(sheets_of(self.args).glob("*.pickle")):
+            try:
+                out.append((p.name, p.stat().st_mtime_ns, p.stat().st_size))
+            except OSError:                                      # replaced at this moment
+                pass
+        return out
+
+    def finished(self):
+        """Whether the finished atlas is the one to show: it is there, no sheet has been drawn since, and it has the town maps of now."""
+        at = WORK / "atlas.json"
+        if not at.exists():
+            return False
+        made = json.loads(at.read_text("utf8"))
+        if self.args.stand_in and not made["standin"] or not made["standin"] and made.get("pack") != pack_print(self.args):
+            return False
+        return all(q[1] <= at.stat().st_mtime_ns for q in self.sheets())
+
+    def look(self):
+        """Take in the sheets that are new since the last time."""
+        now, pack = self.sheets(), pack_print(self.args)
+        if not now or (now, pack) == self.seen:
+            return
+        print("Putting the new sheets on the page:" if self.made else "Putting the sheets drawn so far on the page:")
+        try:
+            if not self.atlas or self.atlas.pack != pack:        # other town maps: begin again
+                self.atlas = Atlas(self.args, draft=True)
+            made = self.atlas.gather()
+            made["draft"]["mark"] = hashlib.sha256(repr((now, pack)).encode()).hexdigest()[:12]
+            self.made = made
+            print("{done} of {total} maps are there".format(**made["draft"]))
+        except (Exception, SystemExit) as e:                     # the page stays as it was
+            print(f"  that didn't work: {type(e).__name__}: {e}")
+        self.seen = now, pack
+
+    def news(self):
+        return dict(mark="finished") if self.finished() else self.made["draft"] if self.made else {}
+
+
+def serve(args, port=8017):
+    draft = Draft(args)
+
     class Pages(http.server.SimpleHTTPRequestHandler):
-        def __init__(self, *a):
-            super().__init__(*a, directory=str(PAGE))
-
         def do_GET(self):
-            if self.path.split("?")[0] in ("/", "/index.html"):
-                write_page()
+            path, done = self.path.split("?")[0], draft.finished()
+            self.directory = str(PAGE if done or not draft.made else draft.atlas.page)
+            if path == "/news":
+                return self.say(json.dumps(draft.news()), "application/json")
+            if path in ("/", "/index.html"):
+                if done:
+                    write_page()
+                elif draft.made:
+                    write_page(draft.made, draft.atlas.page)
+                else:
+                    return self.say(NOTHING_YET % (" --stand-in" if args.stand_in else ""), "text/html; charset=utf-8")
+            elif not done and draft.made:
+                draft.atlas.town_picture(path.lstrip("/"))
             super().do_GET()
+
+        def say(self, text, kind):
+            self.send_response(200)
+            self.send_header("Content-Type", kind)
+            self.end_headers()
+            self.wfile.write(text.encode())
 
         def end_headers(self):
             self.send_header("Cache-Control", "no-store")
@@ -701,8 +905,39 @@ def serve(port=8017):
 
         def log_message(self, *a):
             pass
+
+    def watch():
+        while True:
+            if not draft.finished():
+                draft.look()
+            time.sleep(3)
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", port), Pages)
+    if not draft.finished():
+        draft.look()
+    threading.Thread(target=watch, daemon=True).start()
     print(f"http://localhost:{port} - edit the files in viewer/ and reload the page. Ctrl+C stops it.")
-    http.server.ThreadingHTTPServer(("127.0.0.1", port), Pages).serve_forever()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+@contextmanager
+def alone():
+    """One build at a time: two would write over each other's files. The lock goes with the process, however it ends."""
+    WORK.mkdir(parents=True, exist_ok=True)
+    with open(WORK / "lock", "a+") as f:
+        try:
+            try:
+                import fcntl
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except ImportError:                                  # Windows
+                import msvcrt
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError:
+            raise SystemExit("A build is running already. python build_atlas.py --serve shows what it has drawn so far.")
+        yield
 
 
 def main(argv=None):
@@ -713,6 +948,7 @@ def main(argv=None):
     ap.add_argument("--sample-places", action="store_true", help="take the places from data/sample-places.json instead of the wiki")
     ap.add_argument("--pack", help="the pack of town maps to link, by name or folder (default: \"UESP Paper Maps\", if it has been made)")
     ap.add_argument("--blank-towns", action="store_true", help="blank sheets for a few towns if no pack has been made, to try the clicks")
+    ap.add_argument("--overlay-places", action=argparse.BooleanOptionalAction, default=True, help="keep the signs and names of all places out of the sheets, as pieces on top; with --no-overlay-places only the towns that can be clicked are")
     ap.add_argument("--town-previews", help="where wikimap.py put its PNG previews (default: previews)")
     ap.add_argument("--no-regions", action="store_true", help="stop at the four sections of Morrowind")
     ap.add_argument("--redraw", nargs="*", metavar="SHEET", help="draw these sheets again, or all of them if none is named")
@@ -722,19 +958,29 @@ def main(argv=None):
     ap.add_argument("--weathering", type=float, default=1.0), ap.add_argument("--fillers", type=int, default=3)
     ap.add_argument("--cache", default=str(HERE / ".wikicache"))
     ap.add_argument("--page", action="store_true", help="only write the scripts and the page again")
-    ap.add_argument("--serve", action="store_true", help="show the page at localhost, made anew at every reload")
-    args = ap.parse_args(argv)
-    if not (args.page or args.serve):
-        try:
-            Atlas(args).build()
-        except RuntimeError as e:
-            raise SystemExit(f"Stopped, and left the finished atlas as it was: {e}")
-    elif not (WORK / "atlas.json").exists():
-        raise SystemExit("There is no atlas yet: run python build_atlas.py first, or with --stand-in to try it out.")
-    write_page()
-    print(f"mod: {MOD}\npage: {PAGE / 'index.html'}")
+    ap.add_argument("--serve", action="store_true", help="show the page at localhost, made anew at every reload, also while a build is running elsewhere")
+    args, usual = ap.parse_args(argv), ap.parse_args([])
+    options = WORK / "options.json"                              # of the last build, so that --serve needn't be told them again
     if args.serve:
-        serve()
+        last = json.loads(options.read_text("utf8")) if options.exists() else {}
+        if last.get("stand_in") or not args.stand_in:
+            for k, v in last.items():
+                if getattr(args, k, None) == getattr(usual, k, None):
+                    setattr(args, k, v)
+        return serve(args)
+    if args.page:
+        if not (WORK / "atlas.json").exists():
+            raise SystemExit("There is no finished atlas yet: run python build_atlas.py first. --serve shows what has been drawn so far.")
+        write_page()
+    else:
+        with alone():
+            options.write_text(json.dumps({k: v for k, v in vars(args).items() if k not in ("page", "serve", "redraw") and v != getattr(usual, k)}), "utf8")
+            try:
+                Atlas(args).build()
+            except RuntimeError as e:
+                raise SystemExit(f"Stopped, and left the finished atlas as it was: {e}")
+            write_page()
+    print(f"mod: {MOD}\npage: {PAGE / 'index.html'}")
 
 
 if __name__ == "__main__":

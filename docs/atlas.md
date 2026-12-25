@@ -6,8 +6,9 @@ It needs [UI Toolkit](https://www.nexusmods.com/morrowind/mods/60303), and so Op
 
     python build_atlas.py                       # from the pictures in images/satellite/
     python build_atlas.py --stand-in            # everything on made-up ground, offline
-    python build_atlas.py --serve               # the testing page, at localhost:8017
+    python build_atlas.py --serve               # the testing page, at localhost:8017; also while a build is running
     python build_atlas.py --blank-towns         # blank sheets for a few towns until wikimap.py has made the real ones
+    python build_atlas.py --no-overlay-places   # print the places that can't be clicked into the sheets
     python tests/test_viewer.py                 # needs `pip install lupa`
 
 Single maps can be drawn without the rest, as PNG in `previews/atlas/`:
@@ -28,6 +29,17 @@ error in the page's log. With `--serve`, edit a script and reload the page to se
 scaling, the player's position, and an overlay of what can be clicked. The scene behind
 the window is the picture in `images/test-page/`; without one it is plain black.
 
+### While a build is running
+
+A whole build takes long, but the page needn't wait for it. Leave `python build_atlas.py` running in one terminal and run
+`python build_atlas.py --serve` in another. It shows every sheet drawn so far, with its highlights, clicks and towns; the others are
+blank sheets saying "Still being drawn". When more are ready a button on the page shows them, and stays on the same map. The scripts
+in `viewer/` can be edited meanwhile, as ever. Sheets from an earlier build are shown until they are drawn again, and counted at
+the top of the page. The first start takes up to a minute, as the highlights are made then; they are kept in `build/draft`.
+
+This works after a stopped build too. The mod in `output/` is only written by a build that has finished. `--serve` takes the options
+of the last build, and only one build runs at a time.
+
 What it can't show: the game's own font and window borders, texture filtering, controllers, other mods' keys, and speed.
 
 ## In the game
@@ -44,16 +56,24 @@ What it can't show: the game's own font and window borders, texture filtering, c
 
 ## Building
 
-`build_atlas.py` draws the sheets with `atlas.py` and keeps them in `build/sheets`. A sheet is drawn again when its satellite
+`build_atlas.py` draws the sheets with `atlas.py` and keeps them in `build/sheets` (`build/sheets-stand-in` for `--stand-in`). A sheet is drawn again when its satellite
 picture, its planning map, its file in `data/`, the drawing code or the options change; everything else is reused. `--redraw west aanthirin`
 forces some, `--redraw` all. `images/README.md` says how to replace a satellite picture.
 
 - **Town maps:** those of the pack "UESP Paper Maps" are linked by name to the towns on the sheets, if `wikimap.py` has made it.
   `--pack NAME` takes another one. A town with several maps gets Previous and Next.
+- **Places** are kept out of the sheets, sign and name. All of them lie on top as pieces. Those with a map
+  of their own grow and turn gold under the cursor. The others are black and white, half transparent (`FAINT` in `view.lua`) and stay as they are; a click on one goes to the land under it. Names of lands and waters, and the legend,
+  stay in the sheet. `--no-overlay-places` prints the places that have no map into the sheet instead. Switching draws no sheet again.
+- **Dots:** on Tamriel's sheet every settlement is a dot in full colour, and a click on one goes to the province under it.
+  All other sheets have the settlements' signs. `finish` in `atlas.py` decides it.
 - **Regions** need their wiki pages, to know which places belong to them. Those that can't be read are left out and named.
   Until exact borders exist, a region's land is whatever lies nearest to its places.
 - **Tamriel** is put together from the pictures of the provinces and their planning maps, so it needs at least two of them (or
   `--tiles`). With only Morrowind's the atlas starts at Morrowind.
+- **All of Tamriel's land** is drawn from the picture in `images/satellite/tamriel/`, with the provinces' own pictures laid over what is
+  built and thin cloud over the rest. The provinces light up to their borders. Without that picture the sheet ends where the
+  provinces' pictures and planning maps do.
 - **Skyrim and Cyrodiil** show the whole province if there is a planning map for it. What is released lights up on it and opens
   a map of its own: the Reach and the Kingdom of Anvil. `--released` leaves the planning maps out, and those two hang straight from Tamriel.
 - **`data/morrowind.json`** holds the borders of Morrowind's four sections, in game cells. The highlights, the click areas and
@@ -62,8 +82,8 @@ forces some, `--redraw` all. `images/README.md` says how to replace a satellite 
 
 ## How it works
 
-A town with a map of its own isn't part of the sheet. `build_atlas.py` has every sheet drawn twice, with and without the places, and cuts
-the sign and name out of the difference. They lie on the map as a separate picture (`<sheet>_at_<town>.dds`), and under the cursor
+No place is part of the sheet, unless `--no-overlay-places` prints those without a map of their own. `build_atlas.py` has every sheet drawn twice, with and without the places, and
+takes the signs and names off it. They are kept as they were drawn, in one even tone measured on the sheet (`toned`), so no stain or fold is on them. They lie on the map as a separate picture (`<sheet>_at_<town>.dds`), and under the cursor
 that picture grows and gives way to a lit one (`..._lit.dds`). The name can be clicked as well as the sign. `lifted` in `build_atlas.py`
 makes both pictures; `GROW` and `MOST` in `view.lua` say how much a town grows.
 
@@ -79,6 +99,8 @@ with handlers on the towns themselves, a drag that began on one would never move
 | `images/satellite/<province>/` | the ground the maps are drawn from |
 | `images/plans/<province>/` | the planning maps, for what isn't released |
 | `data/<province>.json` | where that picture lies on the grid; borders, names and roads |
+| `data/tamriel.json` | the same for the whole continent: cities, borders, ranges and woods outside the three provinces |
+| `data/globe.json` | the provinces' outlines, for the globe in Tamriel's title and the areas that light up on its map |
 | `atlas.py`, `masthead.py` | draw the maps, their grand titles and the clouds |
 | `build_atlas.py` | puts the atlas together |
 | `viewer/mod/` | the scripts, as they go into the game |

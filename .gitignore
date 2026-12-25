@@ -16,3 +16,9 @@ __pycache__/
 
 # Any screenshot will do here
 /images/test-page/*
+/fonts/Kingthings_Petrock*.ttf
+
+# Ask Lady Nerevar first: see images/README.md
+/images/satellite/tamriel/
+
+.DS_Store

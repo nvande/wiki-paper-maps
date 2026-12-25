@@ -43,7 +43,7 @@ dl{display:grid;grid-template-columns:7.5em minmax(0,1fr);margin:0;gap:3px 8px}d
 #state.bad{color:#ffb39c;font-weight:700}
 small{font-size:14px;color:var(--soft);display:block}
 </style>
-<header><h1>Tamriel atlas test bench</h1><p id="state" role="status">Loading the map scripts…</p></header>
+<header><h1>Tamriel atlas test bench</h1><p id="state" role="status">Loading the map scripts…</p><button class="b" id="news" hidden></button></header>
 <div id="shell" tabindex="0" aria-label="Game screen"><div id="stage">
 <img id="world" src="img/backdrop.webp" alt="" draggable="false">
 <div id="hint">Press N, or click here, to open the atlas</div></div><canvas id="areas"></canvas></div>
@@ -176,7 +176,7 @@ function start() {
     const X = x => (x - st.x) * q + r.width / 2, Y = y => (y - st.y) * q + r.height / 2;
     if (m.grid) { pen.globalAlpha = .38; pen.drawImage(grid(m), X(m.plate.x), Y(m.plate.y), m.plate.w * q, m.plate.h * q); pen.globalAlpha = 1; }
     pen.lineWidth = 2; pen.strokeStyle = '#fff'; pen.fillStyle = '#d0204a88';
-    for (const p of m.points || []) { pen.beginPath(); pen.arc(X(p.x), Y(p.y), Math.max(p.r * q, 11 * Host.scale), 0, 7); pen.fill(); pen.stroke(); }
+    for (const p of (m.points || []).filter(p => p.target)) { pen.beginPath(); pen.arc(X(p.x), Y(p.y), Math.max(p.r * q, 11 * Host.scale), 0, 7); pen.fill(); pen.stroke(); }
   };
   const read = st => {
     const m = st.map && G.isOpen() ? ATLAS.data.maps[st.map] : null, t = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };
@@ -195,8 +195,31 @@ function start() {
   };
   requestAnimationFrame(tick);
   G.key(17, 'n');
-  if (!errors) $('state').textContent = 'Running the mod’s own scripts.' + (ATLAS.standin ? ' Places are real; the terrain and town maps here are stand-ins.' : ATLAS.blank ? ' The maps are the real ones; town maps are blank sheets until wikimap.py has made them.' : '');
+  if (ATLAS.draft) draft(G);
+  const d = ATLAS.draft, built = d ? (d.done < d.total ? ` ${d.done} of ${d.total} maps are drawn so far.` : ' All maps are drawn. Run python build_atlas.py to put them in the mod as well.') + (d.old ? ` ${d.old} of them are from before the last changes.` : '') : '';
+  if (!errors) $('state').textContent = 'Running the mod’s own scripts.' + built + (ATLAS.standin ? ' Places are real; the terrain and town maps here are stand-ins.' : ATLAS.blank ? ' The maps are the real ones; town maps are blank sheets until wikimap.py has made them.' : '');
   for (const u of Object.values(ATLAS.pictures)) new Image().src = u;       // so nothing is blank when first shown
+}
+// A page made while the maps are still being drawn: open one that is there, and say when there are more.
+function draft(G) {
+  const maps = ATLAS.data.maps, there = id => maps[id] && !maps[id].waiting, now = () => JSON.parse(G.state()).map;
+  let last = null; try { last = sessionStorage.getItem('atlas-map'); sessionStorage.removeItem('atlas-map'); } catch {}
+  let to = maps[last] ? last : now();
+  if (to !== last) while (to && !there(to)) to = maps[to].parent;
+  to ||= Object.keys(maps).find(there);
+  if (to && to !== now()) G.go(to);
+  $('news').onclick = () => { try { sessionStorage.setItem('atlas-map', now() || ''); } catch {} location.reload(); };
+  const ask = async () => {
+    try {
+      const n = await (await fetch('news', { cache: 'no-store' })).json(), more = n.done - ATLAS.draft.done;
+      if (n.mark && n.mark !== ATLAS.draft.mark) {
+        $('news').textContent = n.mark === 'finished' ? 'The atlas is finished: show it' : more > 0 ? `Show ${more} new map${more > 1 ? 's' : ''}` : 'Show the redrawn maps';
+        $('news').hidden = false;
+      }
+    } catch {}                                   // the server has been stopped
+    setTimeout(ask, 5000);
+  };
+  setTimeout(ask, 5000);
 }
 if (globalThis.fengari) start(); else { $('state').className = 'bad'; $('state').textContent = 'The Lua engine didn’t load. The page needs an internet connection for it.'; }
 }

@@ -479,6 +479,6 @@ function GAME.state()
 	if core.cursor then
 		out.cx, out.cy = core:toSheet(core.cursor.x, core.cursor.y)
 	end
-	if core.over then out.over, out.kind, out.target = core.over.item.name, core.over.kind, core.over.item.target end
+	if core.over then out.over, out.kind, out.target = core.over.item.name, core.over.kind, core.over.target end
 	return json(out)
 end

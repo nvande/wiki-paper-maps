@@ -3,12 +3,17 @@
 
 The mod's own scripts run against viewer/web/shim.lua, the strict stand-in for OpenMW that the testing page uses too.
 """
+import argparse
 import json
+import os
+import pickle
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
 from lupa import luajit21 as lupa
+from PIL import Image
 
 HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE))
@@ -39,7 +44,7 @@ class Game:
         self.lua, self.log, self.painted = lupa.LuaRuntime(unpack_returned_tuples=True), [], {}
         g, data = self.lua.globals(), data or tiny()
         names = {m["texture"]["path"] for m in data["maps"].values()} | {q["light"]["texture"]["path"] for m in data["maps"].values() for q in m.get("areas", [])} \
-            | {q["piece"][k]["path"] for m in data["maps"].values() for q in m.get("points", []) if q.get("piece") for k in ("still", "lit")} \
+            | {q["piece"][k]["path"] for m in data["maps"].values() for q in m.get("points", []) if q.get("piece") for k in ("still", "lit") if q["piece"].get(k)} \
             | {q["path"] for q in data["marks"].values()}
         g.HOST = self.lua.table(paint=lambda i, s: self.painted.__setitem__(i, json.loads(s)), destroy=lambda i: self.painted.pop(i, None),
                                 log=lambda k, t: self.log.append((k, str(t))), pictures=self.lua.table_from({n: True for n in names}))
@@ -187,6 +192,98 @@ def test_a_town_lights_up_with_its_name():
     assert g.state["map"] == "town"
 
 
+def test_a_place_without_a_map():
+    """It neither grows nor lights up, a click goes to the land under it, and a town with a map comes first."""
+    data = tiny()
+    piece = lambda n, x: dict(still=dict(path=n, w=150, h=60), lit=None, x=x, y=270, w=150, h=60)
+    data["maps"]["land"]["points"] += [dict(name="Farm", x=800, y=300, r=20, target=None, tag=None, piece=piece("farm", 775)),
+                                       dict(name="Mill", x=305, y=300, r=20, target=None, tag=None, piece=piece("mill", 280)),
+                                       dict(name="Camp", x=500, y=600, r=20, target=None, tag=None, piece=piece("camp", 475))]
+    build.check(data)
+    g = Game(data)
+    wide = lambda: next(c["s"][0] for d in g.painted.values() for c in d.get("ch", []) if c.get("img") == "farm")
+    small = wide()
+    solid = {c["img"]: c.get("al", 1) for d in g.painted.values() for c in d.get("ch", []) if c.get("img") in ("farm", "still")}
+    assert solid == {"farm": .5, "still": 1}, solid
+    g.hover(800, 300)
+    assert g.state["over"] == "Farm" and g.state["target"] == "other" and wide() == small
+    assert any(c.get("img") == "lit" for d in g.painted.values() for c in d.get("ch", []))       # the land stays lit
+    g.hover(305, 300)
+    assert g.state["over"] == "Town"
+    g.click(500, 600)                                            # no land of its own here
+    assert g.state["map"] == "land" and g.state["over"] == "Camp" and "target" not in g.state
+    g.click(800, 300)
+    assert g.state["map"] == "other"
+
+
+def test_overlay_places():
+    """The setting takes every place off the sheet; without it only those with a map are."""
+    ink = Image.new("RGBA", (20, 10), (60, 0, 0, 255))
+    spots = [dict(name=n, x=x + 5, y=25, r=5, box=(x, 20, x + 20, 30), tag=None, image=ink) for n, x in (("Town", 10), ("Farm", 50), ("Farm", 80))]
+    full, bare = Image.new("RGBA", (120, 60), (200, 180, 140, 255)), Image.new("RGBA", (120, 60), (200, 180, 140, 255))
+    for t in spots:
+        full.paste(ink, t["box"][:2])
+    for on, names, left in ((False, ["Town"], 400), (True, ["Town", "Farm", "Farm"], 0)):
+        saved = {}
+        a = build.Atlas.__new__(build.Atlas)
+        a.args, a.maps, a.town_maps = argparse.Namespace(overlay_places=on), {}, {"Town": [("town",)]}
+        a.texture = lambda name, im: saved.update({name: im}) or dict(path=name, w=im.width, h=im.height)
+        m = a.add("land", "Land", None, dict(image=full, bare=bare, plate=(0, 0, 120, 60), cells=(0, 0, 2, 1), land=None, tokens=spots, f=6))
+        assert [p["name"] for p in m["points"]] == names and [p["target"] for p in m["points"]] == ["town"] + [None] * (len(names) - 1)
+        assert (np.asarray(saved["land"].convert("L")) < 50).sum() == left
+        colour = lambda n: np.ptp(np.asarray(saved[n].convert("RGB"), int)[saved[n].height // 2, saved[n].width // 2])
+        assert colour("land_at_town") > 40 and (not on or colour("land_at_farm") == 0)            # black and white without a map
+        assert len(saved) == 2 + len(names) and [bool(p["piece"]["lit"]) for p in m["points"]] == [n == "Town" for n in names]
+
+
+def test_dots():
+    """Settlements have a dot of their own size. It isn't faint like a place without a map, and a click goes to the land under it."""
+    import atlas
+    for icon, mark, dot in ((-1, "capital", "seat"), (1, "city", "dot"), (4, "hamlet", "dot")):
+        p = atlas.Place("Here", 0, 0, icon, 10, "morrowind")
+        assert (p.mark, p.size) == (mark, atlas.SIZES[mark][0])
+        p.dot = True
+        assert (p.mark, p.size) == (dot, atlas.DOTS[mark])
+    ink = Image.new("RGBA", (20, 10), (120, 20, 10, 255))
+    im, saved = Image.new("RGBA", (120, 60), (200, 180, 140, 255)), {}
+    a = build.Atlas.__new__(build.Atlas)
+    a.args, a.maps, a.town_maps = argparse.Namespace(overlay_places=True), {}, {"Town": [("town",)]}
+    a.texture = lambda name, im: saved.update({name: im}) or dict(path=name, w=im.width, h=im.height)
+    spot = dict(name="Town", x=15, y=25, r=5, box=(10, 20, 30, 30), tag=None, image=ink)
+    sheet = dict(image=im, bare=im, plate=(0, 0, 120, 60), cells=(0, 0, 2, 1), land=None, f=6)
+    assert a.add("near", "Near", None, dict(sheet, tokens=[spot]))["points"][0]["target"] == "town"
+    p = a.add("far", "Far", None, dict(sheet, tokens=[dict(spot, dot=True)]))["points"][0]
+    assert p["dot"] and not p["target"] and not p["piece"]["lit"]
+    assert np.ptp(np.asarray(saved["far_at_town"].convert("RGB"), int)[saved["far_at_town"].height // 2, saved["far_at_town"].width // 2]) > 40
+    data = tiny()
+    data["maps"]["land"]["points"] += [dict(name="Dot", x=800, y=300, r=9, target=None, dot=True, tag=None, piece=dict(still=dict(path="dot", w=50, h=50), lit=None, x=775, y=275, w=50, h=50))]
+    build.check(data)
+    g = Game(data)
+    assert next(c.get("al", 1) for d in g.painted.values() for c in d.get("ch", []) if c.get("img") == "dot") == 1
+    g.click(800, 300)
+    assert g.state["map"] == "other"
+
+
+def test_signs_have_no_stains():
+    """A sign keeps its flat colours in the sheet's tone, whatever lies on the paper there."""
+    rng, ink = np.random.default_rng(1), np.zeros((40, 40, 4), np.uint8)
+    ink[5:35, 5:35] = (40, 20, 10, 255)
+    ink[10:30, 10:30] = (220, 200, 160, 255)
+    paper, tone = np.full((60, 300, 3), (200, 180, 140), np.float32), np.float32((.9, .85, .8))
+    sheet, tokens = paper.copy(), []
+    for i in range(5):
+        a = ink[..., 3:] / 255 * .94
+        sheet[10:50, 10 + 55 * i:50 + 55 * i] = sheet[10:50, 10 + 55 * i:50 + 55 * i] * (1 - a) + ink[..., :3] * tone * a
+        tokens.append(dict(box=(10 + 55 * i, 10, 50 + 55 * i, 50), image=Image.fromarray(ink, "RGBA")))
+    sheet += rng.normal(0, 2, sheet.shape)
+    sheet[28:32], sheet[:, 20:32] = (150, 40, 40), sheet[:, 20:32] * .7                       # a line, and a stain
+    im = lambda v: Image.fromarray(v.clip(0, 255).astype(np.uint8))
+    for t in build.toned(tokens, im(sheet), im(paper)):
+        q = np.asarray(t["image"], np.float32)
+        assert (q[..., 3] == ink[..., 3]).all() and np.ptp(q[10:30, 10:30], axis=(0, 1)).max() == 0
+        assert np.abs(q[20, 20, :3] - np.float32((220, 200, 160)) * tone).max() < 6, q[20, 20]
+
+
 def test_maps_of_one_town():
     g = Game()
     g.click(300, 300)
@@ -317,6 +414,61 @@ def test_lookup_and_highlight():
     a = np.asarray(im)[..., 3]
     assert x < 100 + 125 and 100 + 500 < x + w < 100 + 560, (x, w)           # from the coast to the border, and its glow
     assert a[a.shape[0] // 2, a.shape[1] // 2] > 30 and a[0].max() < 60
+
+
+def test_a_draft_while_the_build_is_running():
+    """The page works with the few sheets that are drawn, and takes in more; nothing but its own folder is written."""
+    def sheet(ident):
+        im = Image.new("RGBA", (400, 300), (200, 180, 140, 255))
+        d = dict(image=im, bare=im, plate=(20, 20, 360, 260), cells=(-30, -60, 60, 30), land=np.ones((90, 90), np.float32), tokens=[], f=4.0, real=None, print="old")
+        (sheets / f"{ident}.pickle").write_bytes(pickle.dumps(d))
+    was = build.WORK, build.MOD, build.PAGE, build.PACKS
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        build.WORK, build.MOD, build.PAGE = tmp / "build", tmp / "output", tmp / "page"
+        try:
+            args = argparse.Namespace(stand_in=True, sample_places=False, released=False, tiles=False, cache=str(tmp), pack=None, blank_towns=False, no_regions=True,
+                                      town_previews=None, overlay_places=True, web_size=256, max_size=2048, theme=None, header="auto", weathering=1.0, fillers=3)
+            draft = build.Draft(args)
+            draft.look()
+            assert draft.made is None and draft.news() == {}
+            sheets = build.sheets_of(args)
+            sheets.mkdir(parents=True)
+            sheet("tamriel"), sheet("morrowind")
+            (sheets / "vvardenfell.pickle").write_bytes(b"\x80\x04half a sheet")
+            draft.look()
+            maps = draft.made["data"]["maps"]
+            assert draft.news()["done"] == 2 and maps["vvardenfell"]["waiting"] and "waiting" not in maps["morrowind"]
+            g = Game(draft.made["data"])                         # blank sheets open and close like the others
+            g.g.go("vvardenfell"), g.run()
+            assert g.state["map"] == "vvardenfell" and "Vvardenfell" in g.words()
+            g.press_button("Morrowind")
+            assert g.state["map"] == "morrowind"
+            mark = draft.news()["mark"]
+            sheet("vvardenfell")
+            draft.look()
+            assert draft.news()["done"] == 3 and draft.news()["mark"] != mark and "waiting" not in draft.made["data"]["maps"]["vvardenfell"]
+            build.write_page(draft.made, draft.atlas.page)
+            assert all((draft.atlas.page / p).exists() for p in draft.made["pictures"].values())
+            assert not build.MOD.exists() and not build.PAGE.exists() and not draft.finished()
+            (build.WORK / "atlas.json").write_text('{"standin": true}')
+            assert draft.finished()                              # until a sheet is drawn again
+            (build.WORK / "atlas.json").write_text('{"standin": false}')
+            args.stand_in = False                                # a finished atlas without the town maps that are there now
+            build.sheets_of(args).mkdir()
+            build.PACKS = tmp / "packs"
+            assert draft.finished()
+            build.pack_of(args).mkdir(parents=True)
+            (build.pack_of(args) / "pack.json").write_text("{}")
+            assert not draft.finished()
+            args.stand_in = True
+            (build.WORK / "atlas.json").write_text('{"standin": true}')
+            sheet("east")
+            later = (build.WORK / "atlas.json").stat().st_mtime + 1
+            os.utime(sheets / "east.pickle", (later, later))
+            assert not draft.finished()
+        finally:
+            build.WORK, build.MOD, build.PAGE, build.PACKS = was
 
 
 if __name__ == "__main__":

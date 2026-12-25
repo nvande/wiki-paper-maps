@@ -171,23 +171,34 @@ function Core:areaAt(map, x, y)
 	return nil
 end
 
---- What a click at a point of the sheet would open. Towns come before the land they stand on,
---- and a town's name counts as part of it, unless another town's sign is there.
-function Core:find(map, x, y, scale)
+--- The number of the place at a point of the sheet, or nil. Its name counts as part of it, unless
+--- another place's sign is there. `linked` picks those that have a map of their own, or those without.
+function Core:placeAt(map, x, y, scale, linked)
 	local best, nearest
 	for i, p in ipairs(map.points or {}) do
 		local far = math.sqrt((p.x - x) ^ 2 + (p.y - y) ^ 2)
-		if far <= math.max(p.r, 11 / scale) and (not nearest or far < nearest) then
+		if (p.target ~= nil) == linked and far <= math.max(p.r, 11 / scale) and (not nearest or far < nearest) then
 			best, nearest = i, far
 		end
 	end
-	for i, p in ipairs(best and {} or map.points or {}) do
+	if best then return best end
+	for i, p in ipairs(map.points or {}) do
 		local t = p.tag
-		if t and x >= t.x and y >= t.y and x <= t.x + t.w and y <= t.y + t.h then best = i end
+		if (p.target ~= nil) == linked and t and x >= t.x and y >= t.y and x <= t.x + t.w and y <= t.y + t.h then best = i end
 	end
-	if best then return { kind = 'point', index = best, item = map.points[best] } end
+	return best
+end
+
+--- What is at a point of the sheet, and the `target` that a click there opens. Towns with a map come
+--- first, then other places, then the land. A place without a map leaves clicks to the land `under` it.
+function Core:find(map, x, y, scale)
+	local town = self:placeAt(map, x, y, scale, true)
+	if town then return { kind = 'point', index = town, item = map.points[town], target = map.points[town].target } end
 	local area = self:areaAt(map, x, y)
-	if area then return { kind = 'area', index = area, item = map.areas[area] } end
+	local target = area and map.areas[area].target
+	local place = self:placeAt(map, x, y, scale, false)
+	if place then return { kind = 'point', index = place, item = map.points[place], under = area, target = target } end
+	if area then return { kind = 'area', index = area, item = map.areas[area], under = area, target = target } end
 	return nil
 end
 
@@ -198,7 +209,7 @@ function Core:look()
 		now = self:find(self.map, x, y, self.view.s)
 	end
 	local was = self.over
-	if (now and now.item) ~= (was and was.item) then
+	if (now and now.item) ~= (was and was.item) or (now and now.under) ~= (was and was.under) then
 		self.over = now
 		self.dirty = true
 	end
@@ -243,7 +254,7 @@ function Core:release(x, y, button)
 	if button ~= 1 then return false end
 	local sx, sy = self:toSheet(x, y)
 	local hit = self:find(self.map, sx, sy, self.view.s)
-	return hit ~= nil and hit.item.target ~= nil and self:open(hit.item.target)
+	return hit ~= nil and hit.target ~= nil and self:open(hit.target)
 end
 
 function Core:leave()
@@ -323,13 +334,13 @@ function Core:update(dt)
 		self.dirty = true
 	end
 	self:look()
-	self:ease(self.fades, self.map.areas, 'area', FADE, dt)
-	self:ease(self.lifts, self.map.points, 'point', LIFT, dt)
+	local over = self.over
+	self:ease(self.fades, self.map.areas, over and over.under, FADE, dt)
+	self:ease(self.lifts, self.map.points, over and over.kind == 'point' and over.index, LIFT, dt)
 end
 
---- Light up what the cursor is over, and let the rest go out.
-function Core:ease(levels, items, kind, speed, dt)
-	local lit = self.over and self.over.kind == kind and self.over.index
+--- Light up number `lit`, which the cursor is over, and let the rest go out.
+function Core:ease(levels, items, lit, speed, dt)
 	for i in ipairs(items or {}) do
 		local now, to = levels[i] or 0, lit == i and 1 or 0
 		if now ~= to then

@@ -110,6 +110,7 @@ class Place:
     level: float            # the zoom at which UESP's map first shows it: lower is more important
     world: str
     inside: bool = True     # part of the zone that is being drawn
+    dot: bool = False       # only a dot, as on the map of all Tamriel
 
     @property
     def kind(self):
@@ -117,6 +118,16 @@ class Place:
         if self.icon == 116 and self.world == "skyrim":
             return "direnni"
         return "ayleid" if self.icon == 5 and self.world == "cyrodiil" and self.name != "Goldstone" else KINDS[self.icon]
+
+    @property
+    def mark(self):
+        """The sign to draw."""
+        return self.kind if not self.dot else "seat" if self.kind == "capital" else "dot"
+
+    @property
+    def size(self):
+        """The radius of that sign, in f."""
+        return DOTS[self.kind] if self.dot else SIZES.get(self.kind, SITE)[0]
 
 
 # The map's own icon numbers, sorted into what a cartographer would draw.
@@ -329,6 +340,7 @@ def find_sea(img, there, longest=2200):
 
 SATELLITE, PLANNED = HERE / "images" / "satellite", HERE / "images" / "plans"
 FACTS = {w: json.loads((HERE / "data" / f"{w}.json").read_text("utf8")) for w in WORLDS}      # borders, names, roads and where each picture lies
+EVERYWHERE = json.loads((HERE / "data" / "tamriel.json").read_text("utf8"))      # the same for the whole continent
 LIES = FACTS["morrowind"]["satellite"]
 MAINLAND = Extent(*LIES["cells"])        # the whole cells used of Morrowind's picture
 COLOVIA = Extent(*FACTS["cyrodiil"]["satellite"]["cells"])       # the other two show whole cells exactly
@@ -708,7 +720,11 @@ def sign(kind, d, w, h, T):
         shape([(x - s, y), (x - s, y - tall), (x + s, y - tall), (x + s, y)])
         shape([(x - s * 1.4, y - tall), (x, y - tall - s * 2.4), (x + s * 1.4, y - tall)], roof)
 
-    if kind == "capital":                                        # a ring of walls, roofs within, and a white tower over all
+    if kind in ("dot", "seat"):                                  # the seat of a province has a ring round it
+        if kind == "seat":
+            disc(d, c, c, r, pale, T.ink, max(1, round(w * .07)))
+        disc(d, c, c, r * (.58 if kind == "seat" else 1), T.accent, T.ink, max(1, round(w * .09)))
+    elif kind == "capital":                                      # a ring of walls, roofs within, and a white tower over all
         k = max(1, round(w * .014))
         ring = lambda a, b, y0, u0=0, u1=1: [(a * math.cos(t), y0 + b * math.sin(t)) for t in np.linspace(u0 * 2 * math.pi, u1 * 2 * math.pi, 40)]
         shape(ring(.98, .50, .36), tuple(int(.5 * a + .5 * b) for a, b in zip(T.paper, (150, 158, 120))))
@@ -790,6 +806,7 @@ def sign(kind, d, w, h, T):
 SIZES = dict(capital=(2.5, 1.55), city=(1.25, 1.18), town=(.95, .95), village=(.72, .78), hamlet=(.52, .62), keep=(.80, .78), fort=(.72, .74), camp=(.56, .62),
              stronghold=(.62, .64))                              # radius of the sign, size of the lettering, in f
 SITE = (.46, .54)
+DOTS = dict(capital=.58, city=.40, town=.33, village=.26, hamlet=.20)      # what counts as a settlement, and the radius of its dot
 
 
 # --------------------------------------------------------------------------
@@ -857,7 +874,7 @@ class Chart:
             self.graticule(pen, f, theme)
         ink = Image.new("RGBA", (pw, ph), theme.ink + (0,))
         for p, x, y, r in spots:
-            pen_sign = pen.sprite(2 * r, 2 * r, lambda d, w, h, p=p: sign(p.kind, d, w, h, theme))
+            pen_sign = pen.sprite(2 * r, 2 * r, lambda d, w, h, p=p: sign(p.mark, d, w, h, theme))
             ink.alpha_composite(pen_sign, (max(0, round(x - r)), max(0, round(y - r))))
         for im, x, y in names:
             ink.alpha_composite(im, (x, y))
@@ -999,7 +1016,7 @@ class Chart:
             x, y = self.where(p)
             if kind == "land" or not (0 < x < pw and 0 < y < ph):
                 continue
-            r = SIZES.get(kind, SITE)[0] * f * (1 if p.inside else .8)
+            r = p.size * f * (1 if p.inside else .8)
             if x < r or y < r or x > pw - r or y > ph - r or any(math.hypot(x - a, y - b) < .80 * (r + c) for _, a, b, c in out):
                 self.lost.append(f"{p.name} (sign and name)")
                 continue
@@ -1105,7 +1122,7 @@ class Chart:
 
     def legend(self, pen, spots, names, sea, f, T):
         """What the lesser signs mean, on a slip laid where it hides least; None if there is no room."""
-        kinds = [k for k in CALLED if k not in ("city", "town", "village") and any(p.kind == k for p, *_ in spots)]
+        kinds = [k for k in CALLED if k not in ("city", "town", "village") and any(p.mark == k for p, *_ in spots)]
         if not kinds:
             return None
         font, row, pad = pen.font("text", .56 * f), .98 * f, .55 * f
@@ -1490,6 +1507,7 @@ class Chart:
             sights = np.zeros(size[::-1], np.float32)
             for p, x, y, r in spots:
                 if not p.inside or p.kind == "capital":
+                    r = max(r, SIZES.get(p.kind, SITE)[0] * f)   # a dot needs as wide a gap as the sign would
                     cv2.circle(sights, (int(x * k), int(y * k)), int((1.5 if p.kind == "city" else 1.1) * r * k) + 1, 1, -1)
             if self.blocks is not None:
                 sights = np.maximum(sights, blur(cv2.resize(self.blocks.astype(np.float32), size, interpolation=cv2.INTER_AREA), 5) * 1.6)
@@ -1566,6 +1584,8 @@ def hooked(chart, water):
         fit = [q for q in wm.fillers.POOLS[theme.name][rustic] if wm.fillers.place(q) in ("sky", "sea") and q not in used]
         if chart.masthead == "The Reach":
             fit = ["windhead"] + fit
+        if chart.masthead == "Tamriel":                          # its title has sun, moons and ships enough
+            fit = ["windhead"]
         if chart.cloudy:
             if not fit:
                 return []
@@ -1602,7 +1622,7 @@ def hooked(chart, water):
         pen.stamp(im, box[0] * k - g * (masthead.PLATE[0] - x0), box[1] * k - g * (masthead.PLATE[1] - y0))
 
     try:
-        if chart and chart.masthead:                             # a main map is lettered like its title
+        if chart and chart.masthead in MAIN:                     # a main map is lettered like its title; Tamriel keeps its theme's
             face, k, *slant = MAIN[chart.masthead]
             wm.THEMES = {n: replace(t, fonts=dict(caps=(face, k), head=(face, k), text=(face, k), italic=(slant[0] if slant else face, .96 * k), num=(face, k))) for n, t in wm.THEMES.items()}
         for k, f in dict(find_water=lambda img, spec: water, draw_plate=draw_plate, grand_place=grand_place, empty_parts=empty_parts, showpiece=showpiece, draw_header=draw_header,
@@ -1679,7 +1699,78 @@ def joined(args, source, pictures, plans):
     return finish(args, source, ext, shown, "Tamriel", "As Far As Is Known", "", got, (), more)
 
 
+def whole_continent(args, source, path):
+    """The continent with all of its land, from images/satellite/tamriel. What the mods have built is laid over it
+    from their own pictures; the rest goes under broken cloud."""
+    img = cv2.imread(str(path), cv2.IMREAD_COLOR)
+    if img is None:
+        raise RuntimeError(f"could not read {path}")
+    ext, ppc = Extent(*EVERYWHERE["satellite"]["cells"]), 20
+    if abs(img.shape[1] / img.shape[0] - ext.w / ext.h) > .02:
+        raise RuntimeError(reshaped(path, "tamriel"))
+    size = ext.w * ppc, ext.h * ppc
+    fit = lambda m, to=size: cv2.resize(m.astype(np.float32), to, interpolation=cv2.INTER_AREA) > .5
+    water = fit(img[..., 0].astype(int) - img[..., 2] > 21)      # its land is never this blue
+    img = cv2.resize(img, size, interpolation=cv2.INTER_AREA)
+    light = float(np.median(img[~water].max(1)))
+    img = np.uint8(np.clip(img * (165 / max(1.0, light)), 0, 255))
+    real, crags, woods, blocks = (np.zeros(water.shape, bool) for _ in range(4))
+
+    def place(block, to):
+        """Where a province's block falls on this picture, and on its own scaled to `to`."""
+        left, top = (block.x0 - ext.x0) * ppc, (ext.y1 - block.y1) * ppc
+        y0, y1, x0, x1 = max(0, top), min(size[1], top + to[1]), max(0, left), min(size[0], left + to[0])
+        return (slice(y0, y1), slice(x0, x1)), (slice(y0 - top, y1 - top), slice(x0 - left, x1 - left))
+    for w, picture in args.pictures.items():
+        block = dict(morrowind=MAINLAND, cyrodiil=COLOVIA, skyrim=THE_REACH)[w]
+        pic, wet, there, *rock = from_picture(picture, block) if w == "morrowind" else (from_colovia if w == "cyrodiil" else from_reach)(picture)
+        to = block.w * ppc, block.h * ppc
+        at, cut = place(block, to)
+        pic = pic * (165 / max(1.0, float(np.median(pic[there & ~wet].max(1)))))
+        ok = fit(there, to)[cut]
+        img[at][ok] = np.uint8(np.clip(cv2.resize(pic, to, interpolation=cv2.INTER_AREA), 0, 255))[cut][ok]
+        water[at][ok], real[at][ok] = fit(wet, to)[cut][ok], True
+        for mask, m in zip((crags, woods), rock):
+            mask[at][ok] = (fit(m, to) & ~fit(wet, to))[cut][ok]
+    plan = getattr(args, "plans", {}).get("cyrodiil")
+    if plan:                                                     # the capital's streets
+        town = from_plan(plan, "cyrodiil")[1]
+        block = Extent(*FACTS["cyrodiil"]["whole"]["plan"]["cells"])
+        at, cut = place(block, (block.w * ppc, block.h * ppc))
+        blocks[at] = fit(town, (block.w * ppc, block.h * ppc))[cut]
+    # Clouds stay a little back from the sea, so that the coast can be read.
+    n, lbl, st, _ = cv2.connectedComponentsWithStats(np.uint8(water))
+    sea = st[:, cv2.CC_STAT_AREA] > 90 * ppc * ppc
+    sea[0] = False
+    shore = cv2.distanceTransform(np.uint8(~sea[lbl]), cv2.DIST_L2, 5) / ppc
+    wild = {k: list(EVERYWHERE[k]) for k in ("ranges", "woods", "peaks")}
+    wild.update(border=list(EVERYWHERE["borders"]))
+    for w in ("cyrodiil", "skyrim"):
+        for k in wild:
+            wild[k] += FACTS[w]["whole"][k]
+    shown = [p for p in whole([p for w in args.pictures for p in read_places(source, WORLDS[w])]) if p.level <= (args.detail or 11) and p.kind in ("city", "town")]
+    here = {p.name for p in shown}
+    for w in ("cyrodiil", "skyrim"):
+        shown += [Place(n, x, y, 1, 9 if k == "capital" else 10, w) for n, x, y, k in FACTS[w]["whole"]["towns"] if k in ("capital", "city") and n not in here]
+    shown += [Place(n, x, y, 1, 10.5, "") for n, x, y, _ in EVERYWHERE["towns"]] + [Place(n, x, y, 105, v, "") for n, x, y, v in EVERYWHERE["labels"]]
+    got = (img, water, np.ones(water.shape, bool)) + ((crags, woods) if crags.any() else ())
+    more = dict(cover=~water & ~real & (shore > .7), real=real, blocks=blocks if blocks.any() else None, wild=wild, small=.60, cloudiness=.44)
+    return finish(args, source, ext, shown, "Tamriel", "As Far As Is Known", "", got, (), more)
+
+
+def whose(names, ext, shape):
+    """Which of these provinces each spot belongs to, by the outlines in data/globe.json: 0 for none, else its number from 1."""
+    out, (h, w) = np.zeros(shape, np.uint8), shape
+    for title, parts in masthead.GLOBE["provinces"].items():
+        n = names.index(title.lower()) + 1 if title.lower() in names else 0
+        for q in parts:
+            cv2.fillPoly(out, [np.int32([((x - ext.x0) * w / ext.w, (ext.y1 - y) * h / ext.h) for x, y in q])], n)
+    return out
+
+
 def make(args, source):
+    if args.scale == "continent" and len(args.pictures) > 1 and satellite("tamriel") and not getattr(args, "released", False):
+        return whole_continent(args, source, satellite("tamriel"))
     if args.scale == "continent" and len(args.pictures) > 1:
         return joined(args, source, args.pictures, args.plans)
     worlds = list(WORLDS.values())
@@ -1814,8 +1905,10 @@ def finish(args, source, ext, places, title, over, region, got, roads=(), more=N
     img, water, known, *ground = got
     slug = re.sub(r"\W+", "_", f"{title} {args.scale}")
     chart = Chart(ext, places, known, args.scale == "zone", slug, args.grid, .74 if args.scale == "continent" else 1.0)
+    for p in places:                                             # from so far off, a settlement is only a dot
+        p.dot = args.scale == "continent" and p.kind in DOTS
     chart.clouds = not args.no_clouds
-    chart.masthead = title if args.header == "auto" and args.scale == "province" and title in MAIN else ""
+    chart.masthead = title if args.header == "auto" and (title in MAIN if args.scale == "province" else args.scale == "continent") else ""
     for k, v in (more or {}).items():
         setattr(chart, k, v)
     if title == "The Reach" and args.seed is None:                # this one came out on a cleaner sheet

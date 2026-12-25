@@ -5,10 +5,13 @@ headers. Everything here is an original design in the spirit of the place. Morro
 burning mountain, two moons, tall fungi, paper lanterns and a nameplate of insect shell; the
 Kingdom of Anvil a harbour town at sunset, held up by sea-horses; the Reach a hold on its mesa
 under the northern lights, with stags and ram's horns; Skyrim its great mountain, longhalls,
-longships and mammoths; Cyrodiil its capital on the lake, with columns, laurel and war galleys. SCENES at the end lists them.
+longships and mammoths; Cyrodiil its capital on the lake, with columns, laurel and war galleys;
+Tamriel a globe with the continent on it, under the sun, the moons and the star signs, and a badge
+for each of its nine provinces. SCENES at the end lists them.
 
 Positions are in "g", as in cartouche.py. The middle of the nameplate is (0, 0).
 """
+import json
 import math
 
 import cv2
@@ -1321,10 +1324,405 @@ def cyrodiil(p, name, over, fonts):
         laurel(p, [(s * 1.5, 4.25), (s * 3.2, 4.35), (s * 5.2, 3.75), (s * 6.6, 3.25)], 8, .82)
 
 
+# --------------------------------------------------------------------------
+# Tamriel
+# --------------------------------------------------------------------------
+
+BRASS, NIGHT, LAPIS = (206, 156, 72), (26, 36, 74), (30, 58, 108)
+GLOBE = json.loads((wm.HERE / "data" / "globe.json").read_text(encoding="utf-8"))
+# The provinces as an old colourist would tell them apart, in the order of data/globe.json.
+TINTS = ((146, 160, 176), (222, 172, 98), (238, 238, 232), (172, 98, 84), (206, 106, 84), (98, 122, 78), (232, 204, 128), (132, 160, 88), (196, 178, 208))
+# Star signs, one for each of the thirteen: stars from 0 to 1 across and down, and which are joined.
+SIGNS = (
+    (((.5, 0), (.5, .35), (.1, .5), (.9, .3), (.3, 1), (.75, .95)), ((0, 1), (1, 2), (1, 3), (1, 4), (1, 5))),
+    (((.2, 0), (.2, .55), (.2, 1), (.65, .3), (.6, .7), (.9, 1)), ((0, 1), (1, 2), (0, 3), (3, 4), (4, 5), (1, 4))),
+    (((0, .2), (.3, 0), (.5, .3), (.8, .4), (.6, .8), (1, 1)), ((0, 1), (1, 2), (2, 3), (2, 4), (4, 5))),
+    (((0, .8), (.25, .4), (.5, .7), (.7, .2), (1, .4)), ((0, 1), (1, 2), (2, 3), (3, 4))),
+    (((.5, 0), (.2, .4), (.8, .4), (0, 1), (1, 1)), ((0, 1), (0, 2), (1, 2), (1, 3), (2, 4), (3, 4))),
+    (((0, .3), (.25, 0), (.4, .4), (.9, .4), (.45, 1), (.95, 1)), ((0, 1), (1, 2), (2, 3), (2, 4), (3, 5))),
+    (((.1, .1), (.5, .3), (.9, .0), (.8, .7), (.2, .75), (.5, 1)), ((0, 1), (1, 2), (2, 3), (3, 5), (5, 4), (4, 0))),
+    (((.5, 0), (.5, .5), (.1, .8), (.9, .8), (.5, 1)), ((0, 1), (1, 2), (1, 3), (2, 4), (3, 4))),
+    (((.2, 0), (.8, .1), (1, .6), (.55, 1), (.05, .6)), ((0, 1), (1, 2), (2, 3), (3, 4), (4, 0))),
+    (((0, .5), (.35, .1), (.7, .1), (1, .5), (.7, .9), (.35, .9)), ((0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 0))),
+    (((.1, 0), (.35, .5), (.1, 1), (.9, 0), (.65, .5), (.9, 1)), ((0, 1), (1, 2), (3, 4), (4, 5), (1, 4))),
+    (((.3, 0), (.8, .25), (.4, .5), (.9, .8), (.2, 1)), ((0, 1), (1, 2), (2, 3), (3, 4))),
+)
+
+
+def star(p, x, y, r, colour, n=4, turn=0.0, thin=.24, **k):
+    a = turn - math.pi / 2 + np.arange(2 * n) * math.pi / n
+    far = np.where(np.arange(2 * n) % 2, r * thin, r)
+    k.setdefault("line", .02)
+    p.area(np.stack([x + far * np.cos(a), y + far * np.sin(a)], 1), colour, relief=.03, bevel=.05, hatch=.2, **k)
+
+
+def heavens(p, x, y, a, b, deep):
+    """The sky as an arch, from sunrise on the left to the night on the right, with the star signs in it."""
+    rng = p.rng
+    t = np.linspace(math.pi, 0, 240)
+    arch = lambda d: np.stack([x + (a - d) * np.cos(t), y - (b - d) * np.sin(t)], 1)
+    ring = lambda d, e: np.concatenate([arch(d), arch(e)[::-1]])
+    for i in range(121):                                         # light, going out beyond it
+        q = math.pi * (1 - i / 120)
+        o, e = np.array([math.cos(q), -math.sin(q)]), .55 + .55 * (i % 2) + .35 * (i % 10 == 0)
+        c = np.array([x + (a + .12) * o[0], y + (b + .12) * o[1]])
+        p.stroke([c, c + o * e * .5, c + o * e], [.03, .07, .012], mix(GOLD, TILE, .2 + .5 * (i % 2)))
+    p.area(ring(-.12, deep + .12), BRASS, bevel=.14, relief=.12, line=.07)
+    band = ring(.20, deep - .20)
+    box, inside = p.shape(band)
+    _, px, py = p.window(*band.min(0), *band.max(0))
+    u = np.arctan2((y - py) / b, (px - x) / a) / math.pi         # 1 at sunrise, 0 at night
+    hues = ((0, (22, 26, 58)), (.40, NIGHT), (.60, (38, 74, 122)), (.74, (92, 140, 160)), (.86, (232, 176, 112)), (1, (212, 104, 62)))
+    sky = np.stack([np.interp(u, [h[0] for h in hues], [h[1][k] for h in hues]) for k in range(3)], -1).astype(np.float32)
+    p.lay(box, inside, 0 * px, sky, shade=.16 * np.exp(-np.clip(inside, 0, None) / .16), line=.05, wash=1.0, gap=.10, hatch=.6)
+    p.lines(band, .13, width=.035, colour=GOLD)
+    spot = lambda v, d: (x + (a - d) * math.cos(math.pi * v), y - (b - d) * math.sin(math.pi * v))
+    for i in range(190):                                         # small stars, fewer towards the day
+        v, d = rng.uniform(.03, .80), rng.uniform(.55, deep - .55)
+        if rng.random() > v * 1.1:
+            p.ball(*spot(v, d), rng.uniform(.025, .055), CREAM, line=0, hatch=0)
+    at = (.135, .195, .255, .315, .375, .425, .575, .625, .685, .745, .800, .850)
+    for v, (stars, joined) in zip(at, SIGNS):
+        cx, cy = spot(v, deep / 2)
+        turn = (.5 - v) * math.pi * .8
+        c, s = math.cos(turn), math.sin(turn)
+        q = [(cx + (m * c - n * s) * 1.5, cy + (m * s + n * c) * 1.5) for m, n in ((m - .5, n - .5) for m, n in stars)]
+        for i, j in joined:
+            p.stroke([q[i], q[j]], .035, (246, 214, 138))
+        for i, o in enumerate(q):
+            star(p, *o, .30 if i % 3 == 0 else .21, (255, 240, 190))
+
+
+def daystar(p, x, y, r):
+    """The sun, with straight and waving rays by turns."""
+    for i in range(24):
+        a = i * math.pi / 12
+        o, w = np.array([math.cos(a), math.sin(a)]), np.array([-math.sin(a), math.cos(a)])
+        c = np.array([x, y])
+        if i % 2:
+            t = np.linspace(0, 1, 22)[:, None]
+            p.strap(c + o * r * (.9 + .95 * t) + w * r * .10 * np.sin(t * 7), lambda u: r * .11 * (1 - u) + .01, (236, 122, 52), line=.035)
+        else:
+            p.area([c + o * r * .9 - w * r * .17, c + o * r * 1.75, c + o * r * .9 + w * r * .17], (250, 200, 92), relief=.05, line=.04)
+    p.ball(x, y, r, (250, 196, 88), line=.06, hatch=.5)
+    p.stroke(oval(r * .80, r * .80, 2, 90) + [x, y], .035, TILE)
+    star(p, x, y, r * .66, (255, 226, 146), 8, 0, .52)
+
+
+def continent(size=2048):
+    """The provinces as a picture of numbers, 0 for sea, round the middle of the globe's map. Also its scale, pixels to a cell."""
+    k, (mx, my) = size / 400, GLOBE["middle"]
+    at = lambda q: np.int32(np.round([((x - mx) * k + size / 2, (my - y) * k + size / 2) for x, y in q]))
+    m = np.zeros((size, size), np.uint8)
+    for i, parts in enumerate(GLOBE["provinces"].values(), 1):
+        for q in parts:
+            cv2.fillPoly(m, [at(q)], i)
+    m = np.where(m == 0, cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((7, 7))), m)     # no slits along the borders
+    for q in GLOBE["lakes"]:
+        cv2.fillPoly(m, [at(q)], 0)
+    return m, k
+
+
+def globe(p, x, y, r, tilt=.20, nod=-.06, degree=.545):
+    """A library globe with the continent on it, seen from in front. `degree` is how many degrees a cell takes up."""
+    m, k = continent()
+    box, px, py = p.window(x - r, y - r, x + r, y + r)
+    X, Y = (px - x) / r, (y - py) / r
+    far = np.hypot(X, Y)
+    Z = np.sqrt(np.clip(1 - X * X - Y * Y, 0, 1))
+    a, b = X * math.cos(tilt) - Y * math.sin(tilt), X * math.sin(tilt) + Y * math.cos(tilt)      # the axis leans
+    b, c = b * math.cos(nod) - Z * math.sin(nod), b * math.sin(nod) + Z * math.cos(nod)
+    lon, lat = np.degrees(np.arctan2(a, c)), np.degrees(np.arcsin(np.clip(b, -1, 1)))
+    u, v = np.float32(lon / degree * k + m.shape[1] / 2), np.float32(-lat / degree * k + m.shape[0] / 2)
+    look = lambda q: cv2.remap(np.float32(q), u, v, cv2.INTER_LINEAR, borderValue=0)
+    # Smoothed one by one, so that borders stay sharp at any size.
+    each = np.stack([look(blur(np.float32(m == i), 1.6)) for i in range(len(TINTS) + 1)], -1)
+    which = each.argmax(-1) * (each.sum(-1) > .5)
+    dry = which > 0
+    q = p.q
+    out = cv2.distanceTransform(np.uint8(~dry), cv2.DIST_L2, 5) / q
+    sea = np.array((94, 146, 158), np.float32) * (1 - .16 * np.exp(-out / .30))[..., None]
+    paint = np.where(dry[..., None], np.array(((0, 0, 0),) + TINTS, np.float32)[which], sea)
+    height = .34 * r * Z + .03 * blur(np.float32(dry), .05 * q)
+    dark = .30 * smoothstep(X * .72 - Y * .62, .62, 1.02)
+    p.lay(box, (1 - far) * r, height, paint, shade=dark, line=.07, hatch=.72, wash=1.0, gap=.10)
+    ink = np.zeros(far.shape, np.float32)
+    lines = lambda d, w: np.clip((w / 2 - np.abs(d)) * q + .5, 0, 1)
+    for f in (lon, lat):                                         # meridians and parallels, every 15 degrees
+        gy, gx = np.gradient(f)
+        slope = np.maximum(np.hypot(gx, gy), 1e-4)
+        off = np.abs((f / 15 + .5) % 1 - .5) * 15 / slope / q
+        ink = np.maximum(ink, .42 * lines(off, .028) * (np.abs(lat) < 76) * (slope < 15))
+    for d, w, s in ((.13, .030, .75), (.25, .022, .55), (.39, .016, .40)):                        # the sea lined along the shore
+        ink = np.maximum(ink, s * lines(out - d, w) * ~dry)
+    edge = np.zeros(dry.shape, np.uint8)
+    for i in range(len(TINTS) + 1):
+        edge |= cv2.morphologyEx(np.uint8(which == i), cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8))
+    ink = np.maximum(ink, .70 * blur(np.float32(edge), .6))
+    ink = np.maximum(ink, lines(np.where(dry, cv2.distanceTransform(np.uint8(dry), cv2.DIST_L2, 5) / q, out), .055))
+    ink = (np.clip(ink, 0, 1) * (far < .985))[..., None]
+    p.rgb[box] = p.rgb[box] * (1 - ink) + p.ink * ink
+    glint = (np.exp(-((X + .46) ** 2 + (Y - .56) ** 2) / .030) * .42 * (far < 1))[..., None]
+    p.rgb[box] = p.rgb[box] * (1 - glint) + glint
+    # The brass meridian it hangs in, marked in degrees.
+    ring = oval(r + .72, r + .72) + [x, y]
+    p.area(ring, BRASS, holes=[oval(r + .16, r + .16) + [x, y]], bevel=.20, relief=.18, line=.07)
+    for i in range(120):
+        t = i * math.pi / 60
+        o = np.array([math.cos(t), math.sin(t)])
+        p.stroke([[x, y] + o * (r + .24), [x, y] + o * (r + (.56 if i % 5 == 0 else .40))], .05 if i % 5 == 0 else .03)
+    for s in (-1, 1):                                            # the pins of the axis
+        o = np.array([math.sin(tilt), -math.cos(tilt)]) * s
+        w = np.array([-o[1], o[0]])
+        c = np.array([x, y])
+        p.area([c + o * (r - .10) - w * .16, c + o * (r + .95) - w * .16, c + o * (r + .95) + w * .16, c + o * (r - .10) + w * .16], GOLD, relief=.08, line=.04)
+        p.ball(*(c + o * (r + 1.10)), .26, RED, line=.045)
+
+
+def fire_mountain(p, x, foot, w, h):
+    """The Red Mountain, small, with its smoke blowing off to the side."""
+    top = foot - h
+    for cx, cy, a, b, red in ((x + 3.4, top - 1.55, 2.6, .9, .05), (x + 1.7, top - 1.45, 2.6, 1.3, .20), (x + .25, top - .75, 1.5, 1.1, .5)):
+        billow(p, heap(p.rng, cx, cy, a, b), mix((238, 222, 194), (196, 92, 58), red), 2, line=.045)
+    t = np.linspace(0, 1, 24)
+    left = np.stack([x - w + (w - .45) * t ** .72, foot - h * t ** 1.25 + .10 * np.sin(t * 23)], 1)
+    right = np.stack([x + w - (w - .45) * t[::-1] ** .72, foot - h * t[::-1] ** 1.25 + .10 * np.sin(t[::-1] * 19)], 1)
+    outline = np.concatenate([left, right])
+    box, inside = p.shape(outline)
+    _, px, py = p.window(*outline.min(0), *outline.max(0))
+    a = (px - x) / np.maximum(py - top + .7, .1)
+    heat = np.exp(-np.clip(py - top, 0, None) / 1.1)[..., None]
+    p.lay(box, inside, (np.abs(np.sin(a * 4.4)) * .6 + np.abs(np.sin(a * 9 + 1)) * .3) * np.minimum(py - top + .5, 2.5) * .26, np.array(ASH, np.float32) * (1 - heat * .8) + np.array(RED, np.float32) * heat * .8, line=.055)
+    for x1, fall in ((-1.3, .80), (.15, .62), (1.5, .86)):
+        q = np.linspace(0, 1, 30)
+        run = np.stack([x + x1 * q ** 1.2 + .12 * np.sin(q * 13 + x1), top + .05 + fall * h * q], 1)
+        wide = .17 - .10 * q
+        p.stroke(run, wide + .10), p.stroke(run, wide, EMBER), p.stroke(run[:20], wide[:20] * .4, (250, 196, 92))
+    p.area(oval(.50, .13) + [x, top + .02], (250, 180, 70), relief=.03, line=.04)
+
+
+def great_tree(p, x, foot, h):
+    """One of Valenwood's giants, with lit windows in its trunk."""
+    bark = (134, 98, 66)
+    for s in (-1, 1):
+        for reach, up in ((.34, .10), (.20, .04)):
+            p.strap(smooth([(x + s * h * .03, foot - h * .22), (x + s * h * .10, foot - h * up), (x + s * h * reach, foot + .05)], 16), lambda u: h * .045 * (1.1 - .8 * u), bark, line=.04)
+        p.strap(smooth([(x, foot - h * .45), (x + s * h * .13, foot - h * .60), (x + s * h * .28, foot - h * .68)], 16), lambda u: h * .035 * (1.2 - .6 * u), bark, line=.04)
+    p.strap(smooth([(x, foot), (x + h * .02, foot - h * .35), (x, foot - h * .75)], 24), lambda u: h * .085 * (1.25 - .6 * u), bark, line=.05)
+    for dx, dy in ((-.02, .16), (.03, .27), (-.01, .39)):
+        p.area(oval(h * .016, h * .026) + [x + dx * h, foot - dy * h], (250, 204, 110), relief=0, line=.03, hatch=0)
+    for cx, cy, a, b, c in ((-.27, .72, .40, .24, (96, 116, 66)), (.28, .74, .42, .25, (96, 116, 66)), (0, .90, .56, .30, (112, 134, 72)), (-.02, .72, .40, .19, (124, 146, 80))):
+        billow(p, heap(p.rng, x + cx * h, foot - cy * h, a * h, b * h), c, 1, line=.045)
+
+
+def dunes(p, x, foot, w, h, colour=(228, 186, 116)):
+    t = np.linspace(-1, 1, 40)
+    crest = foot - h * np.exp(-(t * 1.7) ** 2) * (1 + .3 * t)
+    p.area(np.concatenate([np.stack([x + w * t, crest], 1), [(x + w, foot + .4), (x - w, foot + .4)]]), colour, bevel=.5, relief=.3, line=.05)
+    for k in (.25, .5):
+        p.stroke(np.stack([x + w * t[14:32], crest[14:32] + h * k], 1), np.sin(np.linspace(.1, 3.0, 18)) * .04 + .005, mix(colour, TILE, .5))
+
+
+def desert_hall(p, x, foot, w):
+    """A white hall under a blue-green dome, with a slim tower to each side."""
+    for s in (-1, 1):
+        q = x + s * w * 1.45
+        p.area([(q - .20, foot), (q - .16, foot - 2.9 * w), (q + .16, foot - 2.9 * w), (q + .20, foot)], CREAM, relief=.08, bevel=.15, line=.045, angle=1.5)
+        p.area(oval(.30, .10, 3) + [q, foot - 2.3 * w], GOLD, relief=.04, line=.035)
+        p.area(smooth([(q - .24, foot - 2.88 * w), (q - .20, foot - 3.15 * w), (q, foot - 3.62 * w), (q + .20, foot - 3.15 * w), (q + .24, foot - 2.88 * w)], 24), (54, 128, 128), bevel=.2, relief=.15, line=.045)
+    p.area([(x - w, foot), (x - w, foot - 1.25 * w), (x + w, foot - 1.25 * w), (x + w, foot)], CREAM, relief=.04, line=.05, angle=1.5)
+    p.area([(x - w * 1.08, foot - 1.2 * w), (x - w * 1.08, foot - 1.4 * w), (x + w * 1.08, foot - 1.4 * w), (x + w * 1.08, foot - 1.2 * w)], GOLD, relief=.05, line=.04)
+    t = np.linspace(0, 1, 26)
+    half = w * .80 * (1 + .20 * np.sin(t * math.pi)) * (1 - t ** 2.2) ** .62
+    dome = np.concatenate([np.stack([x - half, foot - 1.38 * w - t * 1.55 * w], 1), np.stack([x + half, foot - 1.38 * w - t * 1.55 * w], 1)[::-1]])
+    p.area(dome, (54, 128, 128), bevel=w * .8, relief=w * .55, line=.055)
+    p.stroke([(x, foot - 2.9 * w), (x, foot - 3.45 * w)], [.08, .03])
+    p.ball(x, foot - 3.12 * w, .10, GOLD, line=.03)
+    for v in (-.62, 0, .62):
+        a = np.linspace(math.pi, 0, 14)
+        r = w * (.24 if v == 0 else .17)
+        p.area(np.concatenate([np.stack([x + v * w + r * np.cos(a), foot - .62 * w - r * 1.3 * np.sin(a)], 1), [(x + v * w + r, foot), (x + v * w - r, foot)]]), mix(DARK, (54, 128, 128), .25), relief=0, line=.035, hatch=0)
+
+
+def reeds(p, x, foot, n, h):
+    for i in range(n):
+        u = (i - (n - 1) / 2) * .27
+        long, lean = h * p.rng.uniform(.65, 1.0), .16 * u + p.rng.uniform(-.15, .15)
+        stalk = smooth([(x + u, foot), (x + u + lean * .4, foot - long * .5), (x + u + lean, foot - long)], 14)
+        if i % 2:
+            p.strap(stalk, lambda q: .075 * (1 - q) + .012, (104, 130, 74), line=.03)
+        else:
+            p.stroke(stalk, .055, (84, 104, 56))
+            p.strap([stalk[-1] + [0, .42], stalk[-1] + [0, .2], stalk[-1]], .085, (128, 80, 48), line=.03)
+
+
+def dial(p, x, y, r, south=False):
+    """A round boss at each end of the nameplate: a compass, and an astrolabe."""
+    p.area(oval(r, r) + [x, y], BRASS, bevel=.28, relief=.24, line=.08)
+    p.ball(x, y, r * .80, (240, 226, 188) if not south else NIGHT, line=.05, hatch=.12)
+    for i in range(48):
+        a = i * math.pi / 24
+        o = np.array([math.cos(a), math.sin(a)])
+        p.stroke([[x, y] + o * r * .82, [x, y] + o * r * (.94 if i % 4 == 0 else .89)], .05 if i % 4 == 0 else .03)
+    if south:
+        for k, dx, dy in ((.60, 0, .10), (.36, 0, .28)):
+            p.stroke(oval(r * k, r * k, 2, 90).tolist() + [[r * k, 0]] + np.array([x + dx * r, y - dy * r]), .045, GOLD)
+        for i in range(8):                                       # its pointers end in flames, one to a star
+            a = i * math.pi / 4 + .3
+            o = np.array([math.cos(a), math.sin(a)])
+            p.leaf([[x, y] + o * r * .30, [x, y] + o * r * .52 + np.array([-o[1], o[0]]) * .08, [x, y] + o * r * .72], r * .07, GOLD, line=.028)
+        a = -.62
+        o, w = np.array([math.cos(a), math.sin(a)]), np.array([-math.sin(a), math.cos(a)])
+        p.area([[x, y] - o * r * .90 - w * .07, [x, y] - w * .15, [x, y] + o * r * .90 - w * .07, [x, y] + o * r * .98, [x, y] + o * r * .90 + w * .07, [x, y] + w * .15, [x, y] - o * r * .90 + w * .07, [x, y] - o * r * .98], BRASS, relief=.06, line=.045)
+    else:
+        for long, turn, c in ((.46, math.pi / 8, BRASS), (.60, math.pi / 4, LAPIS), (.76, 0, RED)):
+            for i in range(8 if turn == math.pi / 8 else 4):
+                a = turn + i * (math.pi / 4 if turn == math.pi / 8 else math.pi / 2)
+                o, w = np.array([math.cos(a), math.sin(a)]), np.array([-math.sin(a), math.cos(a)])
+                for s in (-1, 1):                                # each point light on one side, dark on the other
+                    p.area([[x, y], [x, y] + (o + s * w) * r * .115, [x, y] + o * r * long], c if s > 0 else CREAM, relief=.02, line=.028, hatch=.3)
+    p.ball(x, y, r * .11, GOLD, line=.04)
+
+
+def atlas_plate(p):
+    """The nameplate: lapis under a map's own net of lines, in a brass frame with a map's own scale round it."""
+    a, b = 13.7, 2.95
+    for s in (-1, 1):
+        for up in (-1, 1):
+            volute(p, s * (a + .9), up * 2.55, .95, (0 if s < 0 else math.pi) - up * s * .3, s * up * 1.25, BRASS, eye=RED)
+    p.area(smooth_corner(a, b, .55), BRASS, bevel=.30, relief=.26, line=.08)
+    scale = smooth_corner(a - .33, b - .33, .42)
+    p.area(scale, CREAM, relief=.02, line=.05, hatch=.2)
+    n, w = 38, (2 * a - 2.1) / 38
+    for up in (-1, 1):                                           # degrees, dark and light by turns
+        y = up * (b - .57)
+        for i in range(0, n, 2):
+            q = -a + 1.05 + (i + (up > 0)) * w
+            p.area([(q, y - .13), (q + w, y - .13), (q + w, y + .13), (q, y + .13)], (44, 34, 38), relief=0, line=0, hatch=0)
+        p.stroke([(-a + 1.05, y - .14), (a - 1.05, y - .14)], .03), p.stroke([(-a + 1.05, y + .14), (a - 1.05, y + .14)], .03)
+    field = smooth_corner(a - .74, b - .84, .22)
+    box, inside = p.shape(field)
+    _, px, py = p.window(*field.min(0), *field.max(0))
+    glow = np.exp(-(px / 9) ** 2 - (py / 1.8) ** 2)[..., None]
+    stone = np.array((18, 28, 66), np.float32) * (1 - glow) + np.array((38, 74, 132), np.float32) * glow
+    fleck = np.clip(noise(p.rng, *px.shape, .16 * p.q, 2) - 1.9, 0, 1)[..., None]                # gold in the stone
+    net = np.zeros(px.shape, np.float32)
+    for v in np.arange(-6, 7):                                   # meridians bend outwards, parallels bend down
+        net = np.maximum(net, np.clip((.018 - np.abs(px - v * 2.1 * (1 - .035 * py * py))) * p.q + .5, 0, 1))
+    for v in (-1.5, -.5, .5, 1.5):
+        net = np.maximum(net, np.clip((.018 - np.abs(py - v * (1.05 - .0012 * px * px))) * p.q + .5, 0, 1))
+    stone = stone + (np.array((150, 170, 196), np.float32) - stone) * (net * .34)[..., None]
+    p.lay(box, inside, 0 * px, stone * (1 - fleck) + np.array((222, 176, 92), np.float32) * fleck, shade=.30 * np.exp(-np.clip(inside, 0, None) / .20), line=.06, wash=1.0, gap=.09, hatch=.4)
+    p.lines(field, .16, width=.045, colour=GOLD)
+
+
+def badge(p, x, y, r, who):
+    """An enamelled badge for a province."""
+    ground = {"Summerset": (74, 138, 150), "High Rock": (70, 92, 142), "Hammerfell": (190, 88, 44), "Skyrim": (76, 98, 122), "Cyrodiil": (134, 34, 40), "Morrowind": (92, 50, 62), "Valenwood": (66, 104, 62),
+              "Elsweyr": (88, 62, 112), "Black Marsh": (38, 96, 88)}[who]
+    p.area(oval(r, r) + [x, y], GOLD, bevel=.13, relief=.12, line=.055)
+    p.ball(x, y, r * .82, ground, line=.045, hatch=.35)
+    at = lambda *q: [(x + a * r, y + b * r) for a, b in q]
+    flat = dict(relief=.03, bevel=.06, line=.032, hatch=.4)
+    if who == "Cyrodiil":                                        # the star of its own title
+        for i in range(16):
+            a, long = i * math.pi / 8, .70 if i % 2 == 0 else .44
+            c, d = math.cos(a), math.sin(a)
+            p.area(at((-.12 * d, .12 * c), (long * c, long * d), (.12 * d, -.12 * c)), GOLD if i % 2 == 0 else CREAM, relief=.03, line=.03)
+        p.ball(x, y, r * .17, CREAM, line=.035)
+    elif who == "Summerset":                                     # a gull over the waves
+        for s in (-1, 1):
+            p.strap(smooth(at((0, .02), (s * .26, -.34), (s * .66, -.22)), 18), lambda u: r * .105 * (1.1 - u) + .01, CREAM, line=.03)
+        p.leaf(at((0, -.20), (.0, .02), (0, .26)), r * .10, CREAM, line=.03)
+        for k in (.34, .52):
+            t = np.linspace(-.50, .50, 30)
+            p.stroke(np.stack([x + t * r * (1.2 - k * .6), y + (k + .05 * np.sin(t * 18)) * r], 1), .045, CREAM)
+    elif who == "High Rock":                                     # a castle
+        p.area(at((-.50, .48), (-.50, -.12), (-.38, -.12), (-.38, .0), (-.24, .0), (-.24, -.52), (-.13, -.52), (-.13, -.40), (-.05, -.40), (-.05, -.52), (.05, -.52), (.05, -.40), (.13, -.40), (.13, -.52), (.24, -.52), (.24, .0),
+                  (.38, .0), (.38, -.12), (.50, -.12), (.50, .48)), CREAM, **flat)
+        p.area(at((-.11, .48), (-.11, .22), (0, .10), (.11, .22), (.11, .48)), ground, relief=0, line=.025, hatch=0)
+    elif who == "Hammerfell":                                    # a curved sword under a sun
+        p.ball(x - .26 * r, y - .28 * r, r * .20, GOLD, line=.03)
+        t = np.linspace(0, 1, 30)
+        back, edge = smooth(at((-.36, .42), (.20, .34), (.62, -.32)), 30), smooth(at((-.30, .24), (.16, .10), (.62, -.32)), 30)
+        p.area(np.concatenate([back, edge[::-1]]), CREAM, **flat)
+        p.strap(at((-.40, .16), (-.34, .34), (-.28, .54)), r * .05, GOLD, line=.025)
+        p.strap(at((-.36, .34), (-.50, .40), (-.62, .38)), r * .06, GOLD, line=.025)
+    elif who == "Skyrim":                                        # a snowy mountain
+        p.area(at((-.66, .42), (-.30, -.10), (-.20, .02), (.06, -.56), (.34, -.04), (.42, -.12), (.68, .42)), (150, 158, 164), **flat)
+        p.area(at((-.13, -.15), (.06, -.56), (.27, -.16), (.17, -.04), (.10, -.18), (.0, .06), (-.05, -.10)), SNOW, relief=0, line=.025, hatch=0)
+    elif who == "Morrowind":                                     # a mushroom tower
+        p.strap(at((-.03, .55), (.03, .2), (0, -.12)), lambda u: r * .10 * (1.3 - .5 * u), BONE, line=.03)
+        t = np.linspace(math.pi, 0, 24)
+        p.area(np.stack([x + .58 * r * np.cos(t), y - (.02 + .46 * np.sin(t) ** .8) * r], 1), (206, 96, 58), relief=.10, bevel=.2, line=.035)
+        for v in (-.38, -.16, .16, .38):
+            p.stroke(at((v, .0), (v * 1.06, .20)), [.05, .02], BONE)
+    elif who == "Valenwood":                                     # a tree
+        p.strap(at((0, .60), (0, .2), (0, -.1)), lambda u: r * .10 * (1.5 - .8 * u), (164, 116, 74), line=.03)
+        for a, b, k in ((-.30, .02, .24), (.30, .02, .24), (-.16, -.28, .26), (.18, -.28, .26), (0, -.04, .24)):
+            p.ball(x + a * r, y + b * r, k * r, (150, 176, 92), line=.03, hatch=.6)
+    elif who == "Elsweyr":                                       # both moons, new
+        for a, b, k in ((-.12, .04, .54), (.36, -.32, .24)):
+            t = np.linspace(.32 * math.pi, 1.68 * math.pi, 40)
+            c = math.cos(.32 * math.pi)
+            inner = np.stack([.42 + .72 * np.cos(np.linspace(1.24 * math.pi, .76 * math.pi, 30)) + .16, .86 * np.sin(np.linspace(1.24 * math.pi, .76 * math.pi, 30)) * 1.42], 1)
+            p.area(np.concatenate([np.stack([np.cos(t), np.sin(t)], 1), inner]) * k * r + [x + a * r, y + b * r], (250, 224, 158) if k > .3 else (232, 150, 112), **flat)
+    else:                                                        # a lizard's track of reeds
+        for a, lean, long in ((-.34, -.14, .72), (-.12, -.04, 1.0), (.12, .06, .92), (.34, .16, .66)):
+            p.stroke(at((a * .5, .56), (a * .8, .1), (a + lean * .5, .56 - long)), .055, (176, 196, 118))
+            p.strap(at((a * .93 + lean * .3, .56 - long * .72), (a + lean * .5, .56 - long * .92), (a + lean * .6, .52 - long * 1.04)), r * .075, (214, 160, 92), line=.028)
+        p.stroke(at((-.46, .52), (0, .60), (.46, .52)), .05, (176, 196, 118))
+
+
+def tamriel(p, name, over, fonts):
+    rng = p.rng
+    heavens(p, 0, -1.6, 22.2, 13.0, 3.3)
+    daystar(p, -20.1, -6.9, 1.75)
+    moon(p, 18.6, -9.0, 1.95, (204, 120, 88))
+    moon(p, 21.6, -6.2, 1.05, (232, 214, 184))
+    # The land under it, from the deserts and castles of the west to the jungles and marshes of the east.
+    peak(p, -13.4, -2.6, 3.0, 3.6, 5), peak(p, -8.0, -2.6, 3.7, 6.2, 13), peak(p, -10.9, -2.4, 2.7, 4.2, 3)
+    fire_mountain(p, 8.2, -2.6, 4.0, 4.9)
+    for x, y, w, h in ((-12.4, -7.6, 3.6, 1.1), (12.9, -8.9, 3.0, .9)):
+        billow(p, heap(rng, x, y, w, h), mix(CREAM, (238, 196, 150), .25), 2)
+    great_tree(p, 15.6, -2.3, 5.6)
+    fungus(p, 11.6, -2.2, 3.7, 1.35, (176, 108, 70), .15)
+    fungus(p, 13.0, -2.0, 2.5, .95, DUSK, -.10)
+    dunes(p, -18.6, -1.8, 4.6, 1.5), dunes(p, -14.6, -1.7, 3.4, 1.2, (214, 166, 98))
+    desert_hall(p, -17.9, -2.6, 1.05)
+    fillers.palm(p, -20.4, -2.2, 1.0, -.25), fillers.palm(p, -15.4, -2.1, .85, .25)
+    p.area(smooth([(-14.6, -1.2), (-13.2, -2.9), (-11.3, -3.6), (-9.6, -3.0), (-7.8, -1.2)], 50), (150, 158, 98), bevel=.8, relief=.35, line=.06)
+    keep(p, -12.4, -2.9, .42, 1.8, (70, 92, 142)), keep(p, -10.2, -2.9, .42, 1.8, (70, 92, 142))
+    p.area([(-12.2, -2.7), (-12.2, -4.2), (-10.4, -4.2), (-10.4, -2.7)], STONE, relief=.03, line=.045, angle=1.5)
+    keep(p, -11.3, -2.8, .56, 2.5, (70, 92, 142))
+    p.area(smooth([(21.8, -1.0), (20.0, -2.2), (17.6, -2.6), (14.4, -2.2), (11.4, -2.0), (9.0, -1.2)], 50), (112, 138, 82), bevel=.7, relief=.3, line=.06)
+    reeds(p, 19.2, -1.7, 9, 2.5), reeds(p, 17.7, -1.6, 5, 1.5)
+    # The sea round it all.
+    water = (92, 138, 150)
+    breakers(p, -1.5, -24.6, -11.0, 1.7, .40, mix(water, CREAM, .16), 2), breakers(p, -1.5, 11.0, 24.6, 1.7, .40, mix(water, CREAM, .16), 2)
+    paste(p, "galleon", -21.6, -.2, 5.6)
+    paste(p, "serpent", 21.4, -.1, 6.2, True)
+    breakers(p, -.25, -25.0, -11.0, 1.7, .50, water, 3), breakers(p, -.25, 11.0, 25.0, 1.7, .50, water, 3)
+    globe(p, 0, -9.75, 4.75)
+    who = ("Summerset", "High Rock", "Hammerfell", "Skyrim", "Cyrodiil", "Morrowind", "Valenwood", "Elsweyr", "Black Marsh")
+    for i, q in enumerate(who):                                  # nine badges on a chain
+        x, y = (i - 4) * 2.75, 4.35 - .06 * (i - 4) ** 2 * .5
+        if i < 8:
+            pearls(p, x, x + 2.75, y - .45, .55, .085)
+        p.strap([(x, 2.8), (x, 3.2), (x, y - .8)], .07, GOLD, line=.03)
+    for s in (-1, 1):
+        dial(p, s * 15.7, 0, 2.55, s > 0)
+    atlas_plate(p)
+    lettering(p, name, 23.6, 3.55, fonts / "IMFellFrenchCanon.ttf")
+    ribbon(p, over, -3.75, 5.9, fonts / "IMFellEnglish-Italic.ttf")
+    for i, q in enumerate(who):
+        badge(p, (i - 4) * 2.75, 4.35 - .03 * (i - 4) ** 2 + (.12 if i == 4 else 0), 1.45 if i == 4 else 1.05, q)
+
+
 # name of the map: (the drawing; left, top, right and foot of it; where the map's frame passes behind it)
 SCENES = {"Morrowind": (morrowind, (-22.2, -13.7, 22.2, 6.0), 4.3), "Kingdom of Anvil": (anvil, (-27, -12.0, 27, 5.5), 4.1),
           "The Reach": (reach, (-23.4, -12.6, 23.4, 5.6), 4.1), "Skyrim": (skyrim, (-24.2, -13.0, 24.2, 5.6), 4.1),
-          "Cyrodiil": (cyrodiil, (-26, -14.0, 26, 5.4), 4.0)}
+          "Cyrodiil": (cyrodiil, (-26, -14.0, 26, 5.4), 4.0), "Tamriel": (tamriel, (-26, -16.4, 26, 6.1), 4.0)}
 PLATE = (-16, -5, 32, 8.3)  # the nameplate with its ribbon: x, y, width and height
 
 
@@ -1349,7 +1747,7 @@ def draw_masthead(name, over, g, theme, rng, fonts):
 if __name__ == "__main__":
     import sys
     from themes import THEMES
-    who, over, theme = dict(anvil=("Kingdom of Anvil", "The Province of Cyrodiil", "anvil"), reach=("The Reach", "The Province of Skyrim", "reach"), skyrim=("Skyrim", "The Province of", "nord"), cyrodiil=("Cyrodiil", "The Province of", "imperial")).get(sys.argv[2] if len(sys.argv) > 2 else "", ("Morrowind", "The Province of", "plain"))
+    who, over, theme = dict(anvil=("Kingdom of Anvil", "The Province of Cyrodiil", "anvil"), reach=("The Reach", "The Province of Skyrim", "reach"), skyrim=("Skyrim", "The Province of", "nord"), cyrodiil=("Cyrodiil", "The Province of", "imperial"), tamriel=("Tamriel", "As Far As Is Known", "plain")).get(sys.argv[2] if len(sys.argv) > 2 else "", ("Morrowind", "The Province of", "plain"))
     im = draw_masthead(who, over, 45, THEMES[theme], seeded("x", "masthead"), wm.HERE / "fonts")
     back = Image.new("RGBA", im.size, THEMES[theme].paper + (255,))
     back.alpha_composite(im)

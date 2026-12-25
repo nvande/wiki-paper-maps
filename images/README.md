@@ -8,6 +8,7 @@ Every picture that goes in by hand. Nothing here is written by the scripts, and 
             morrowind/      TR3-map-Cell_Export_Release.jpg
             cyrodiil/       PC3-map-Cell_Export_Release.jpg
             skyrim/         SHOTN-map-Cell_Export_Release.jpg
+            tamriel/        Tamriel-satellite.jpg, the whole continent
         plans/              the planning maps, for the parts of a province that aren't released yet
             cyrodiil/       PT3-map-Province_Cyrodiil.png
             skyrim/         PT3-map-Skyrim_Home_of_the_Nords.png
@@ -30,6 +31,9 @@ check that a few towns stand where they should.
 
 **When a new area is released,** the clouds over it go once the province's satellite picture shows it and its numbers are
 set. The planning map stays as it is. Without a planning map a province's map shows only what is released.
+
+Tamriel's picture isn't from the wiki. It was painted for this tool, with the coasts of Lady Nerevar's map of Tamriel
+(https://ladynerevar.com), so ask her before passing the maps on.
 
 A province without a satellite picture is left out of the atlas. Morrowind's is always needed, and Tamriel appears once there are two.
 
