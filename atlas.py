@@ -1545,6 +1545,14 @@ def hooked(chart, water):
 
     def empty_parts(img, wet, plate, sea, views, taken):
         clear = plate if chart.clear is None else chart.clear    # a cloud doesn't stand in anything's way
+        if chart.masthead == "Tamriel" and chart.clouds and not chart.known.all():
+            # The bank round the continent is narrow, and half sea and half paper beneath. It counts as one free
+            # place, and the only one, so that the wind's head sits on the clouds.
+            wide = chart.known.shape[1]                          # they billow out over its edge, and wikimap takes a margin off
+            bank = cv2.distanceTransform(np.uint8(chart.known), cv2.DIST_L2, 5) < .014 * wide
+            bank = cv2.resize(bank.astype(np.float32), sea.shape[::-1], interpolation=cv2.INTER_AREA)
+            free, _, k = before["empty_parts"](img, wet, clear, bank, views, taken + chart.taken)
+            return free, np.ones_like(free), k
         return before["empty_parts"](img, wet, clear, sea, views, taken + chart.taken)
 
     def choose_fillers(rng, theme, rustic, at_sea, on_land, k, most):
