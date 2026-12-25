@@ -1,7 +1,7 @@
 # The clickable atlas
 
 The clickable atlas for OpenMW: Tamriel > province > section or released part > region > town, in the manner of
-World of Warcraft's map. What the cursor is over lights up, a click goes in, and Back or a right-click leads out.
+World of Warcraft's map. What the cursor is over lights up, a click goes in, and the button in the bottom right corner leads out.
 It needs [UI Toolkit](https://www.nexusmods.com/morrowind/mods/60303), and so OpenMW 0.51 or later.
 
     python build_atlas.py                       # from the pictures in images/satellite/
@@ -50,9 +50,12 @@ What it can't show: the game's own font and window borders, texture filtering, c
 | | |
 | --- | --- |
 | Click | open the section, region or town |
-| Right-click | one level out |
+| Back up, in the bottom right corner | one level out; faint on the outermost map |
 | Backspace, Back | the map before, as it was left |
 | Drag, wheel | move, zoom |
+
+A right-click closes the menu in the game, so it leads one level out on the testing page only.
+`way_up` in `build_atlas.py` draws the button. `python build_atlas.py --page` is enough after a change to it.
 
 ## Building
 

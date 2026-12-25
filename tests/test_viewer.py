@@ -34,7 +34,7 @@ def tiny():
     land["areas"] = [dict(name="Other", target="other", light=light)]
     land["grid"] = dict(w=4, h=1, rows=[[3, 0, 4, 1]])
     towns = [dict(id=i, title=i, parent="land", texture=tex(i, 600, 400), width=600, height=400, set=["town", "town2"]) for i in ("town", "town2")]
-    return dict(root="world", maps={m["id"]: m for m in [world, land, sheet("other", "Other", "world")] + towns}, marks=dict(here=tex("here", 8, 8)))
+    return dict(root="world", maps={m["id"]: m for m in [world, land, sheet("other", "Other", "world")] + towns}, marks=dict(here=tex("here", 8, 8), up=dict(tex("up", 600, 240), pad=20), up_lit=tex("up_lit", 600, 240)))
 
 
 class Game:
@@ -159,6 +159,48 @@ def test_ways_out():
     assert g.state["map"] == "town"
     g.click(300, 200, 3), g.click(500, 500, 3), g.click(500, 500, 3)      # no further than the outermost
     assert g.state["map"] == "world"
+
+
+def test_the_way_up_stays_in_the_corner():
+    """The button in the bottom right corner: one level out, on every map and at every zoom, and never the land under it."""
+    g = Game()
+
+    def corner():
+        s = g.state
+        return s["w"] - 60, s["h"] - 30
+
+    def shown(name):
+        return [c for d in g.painted.values() for c in d.get("ch", []) if c.get("img") == name]
+
+    def press(x, y, to=None):
+        g.send("mouseMove", x, y), g.send("mousePress", x, y, 1)
+        if to:
+            g.send("mouseMove", *to, 1)
+        g.send("mouseRelease", *(to or (x, y)), 1), g.run()
+    g.click(300, 300)
+    place, s = shown("up")[0], g.state
+    assert abs(place["p"][0] + place["s"][0] - s["w"]) < 12 and abs(place["p"][1] + place["s"][1] - s["h"]) < 12
+    for _ in range(4):
+        g.g.wheel(1), g.run(.3)
+    assert shown("up")[0]["p"] == place["p"]
+    g.send("mouseMove", *corner()), g.run()
+    assert g.state["over"] == "Up to Land" and "Up to Land" in g.words() and shown("up_lit") and not shown("up")
+    before = g.state
+    press(*corner(), to=(200, 200))                              # let go elsewhere: neither a click nor a drag
+    assert g.state["map"] == "town" and g.state["x"] == before["x"]
+    press(*corner())
+    assert g.state["map"] == "land"
+    press(*corner())
+    assert g.state["map"] == "world" and "over" not in g.state
+    press(*corner())                                             # still there, but faint, and there is nowhere to go
+    assert g.state["map"] == "world" and shown("up")[0]["al"] < .5 and not shown("up_lit")
+    g = Game(w=640, h=400)                                       # here the land goes on under it
+    g.press_button("World")
+    for _ in range(12):
+        g.g.wheel(1), g.run(.2)
+    g.send("mouseMove", *corner()), g.run()
+    press(*corner())
+    assert g.state["map"] == "world" and "over" not in g.state
 
 
 def test_back_returns_to_the_same_view():

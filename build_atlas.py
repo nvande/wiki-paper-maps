@@ -338,6 +338,29 @@ def lifted(image, f):
     return still, lit, pad
 
 
+def way_up(wm, w=560, h=184):
+    """The button that leads one level out: a scrap of the maps' own paper with an arrow like a compass's north. Shown at a quarter of this size."""
+    from themes import THEMES, make_paper, vary
+    t = THEMES["plain"]
+    rgb, alpha = make_paper(t, vary(t, "way up"), "way up", h, w, 22)
+    im = Image.fromarray((np.dstack([rgb, alpha]) * 255).astype(np.uint8), "RGBA")
+    pen = wm.Pen(w, h, t)
+
+    def ink(d, W, H):
+        k = W / w
+        for gap, line in ((19, 4), (27, 1.6)):
+            d.rectangle([gap * k, gap * k, W - gap * k, H - gap * k], outline=t.ink, width=round(line * k))
+        x, top, foot = 92 * k, 42 * k, H - 42 * k
+        neck, half, stem = top + 50 * k, 32 * k, 7 * k
+        d.polygon([(x - stem, neck - 8 * k), (x + stem, neck - 8 * k), (x + stem, foot), (x, foot - 9 * k), (x - stem, foot)], fill=t.ink)
+        d.polygon([(x, top), (x + half, neck + 8 * k), (x, neck - 6 * k)], fill=t.accent)
+        d.polygon([(x, top), (x - half, neck + 8 * k), (x, neck - 6 * k)], fill=t.ink)
+    pen.stamp(pen.sprite(w, h, ink), 0, 0)
+    pen.d.text((332, h / 2), "Back up", font=pen.fit("Back up", "caps", 92, 350), fill=t.ink, anchor="mm")
+    im.alpha_composite(pen.im)
+    return im
+
+
 # --------------------------------------------------------------------------
 # Who owns each spot
 # --------------------------------------------------------------------------
@@ -622,7 +645,8 @@ class Atlas:
         d = ImageDraw.Draw(here)
         for r, c in ((60, (38, 20, 12, 255)), (50, (252, 236, 190, 255)), (36, (178, 32, 20, 255))):
             d.polygon([(64 * k, (64 - r) * k), ((64 + r) * k, 64 * k), (64 * k, (64 + r) * k), ((64 - r) * k, 64 * k)], fill=c)
-        return dict(here=self.texture("here", here.resize((n, n), Image.LANCZOS)))
+        still, lit, pad = lifted(way_up(self.wm), 40)
+        return dict(here=self.texture("here", here.resize((n, n), Image.LANCZOS)), up=dict(self.texture("up", still), pad=pad), up_lit=self.texture("up_lit", lit))
 
     def gather(self):
         """All that the page and the mod need to know, with every sheet drawn or, in a draft, looked for."""
@@ -794,9 +818,20 @@ def data_lua(made):
 
 
 def scripts():
-    """The mod's own Lua, and its data written as Lua."""
-    made = json.loads((WORK / "atlas.json").read_text("utf8"))
-    out = MOD
+    """The mod's own Lua, and its data written as Lua. The marks are drawn again too, so a change to them needs no build."""
+    at = WORK / "atlas.json"
+    was, made, out = at.stat(), json.loads(at.read_text("utf8")), MOD
+    a = Atlas.__new__(Atlas)
+    import wikimap
+    a.args, a.draft, a.pictures, a.mod, a.page, a.wm = argparse.Namespace(web_size=2048), False, {}, MOD, PAGE, wikimap
+    for folder in (MOD / TEXTURES, PAGE / "img"):
+        folder.mkdir(parents=True, exist_ok=True)
+    marks = a.marks()
+    if made["data"]["marks"] != marks:
+        made["data"]["marks"] = marks
+        made["pictures"].update(a.pictures)
+        at.write_text(json.dumps(made), "utf8")
+        os.utime(at, ns=(was.st_atime_ns, was.st_mtime_ns))      # Draft.finished goes by its age
     shutil.copytree(HERE / "viewer" / "mod", out, dirs_exist_ok=True)
     (out / "scripts" / "TamrielAtlas" / "data.lua").write_text(data_lua(made), "utf8")
     return made

@@ -14,6 +14,8 @@ local ZOOM_STEP = 1.25  -- for one notch of the wheel
 local GLIDE = 14        -- how quickly the view catches up with where it is going
 local FADE = 9          -- how quickly highlights come and go
 local LIFT = 16         -- the same for towns
+local SIGN = 0.25       -- how large the way up is shown, against its picture
+local GAP = 12          -- between it and the corner of the view
 local TURN = 0.22       -- seconds for one map to give way to the next
 
 local function clamp(v, lo, hi)
@@ -30,6 +32,7 @@ function Core.new(data, on)
 	self.history = {}
 	self.fades = {}         -- how far each area is lit, from 0 to 1
 	self.lifts = {}         -- and each town
+	self.glow = {}          -- and the way up, its only member
 	self.age = 0
 	self.dirty = true
 	return self
@@ -100,6 +103,8 @@ function Core:show(id, view)
 	self.goal = view and self:bound(copy(view), map) or self:whole(map)
 	self.view = copy(self.goal)
 	self.fades, self.lifts, self.over, self.held = {}, {}, nil, nil
+	local out = map.parent and self:get(map.parent)
+	self.way = out and { kind = 'up', item = { name = 'Up to ' .. out.title }, target = out.id } or nil
 	self.dirty = true
 	if self.on.opened then self.on.opened(map) end
 	return true
@@ -127,6 +132,19 @@ end
 --- One level out: from a town to its region, and so on.
 function Core:up()
 	return self.map ~= nil and self.map.parent ~= nil and self:open(self.map.parent)
+end
+
+--- Where the way up is: always in the bottom right corner of the view, whatever the map does under it.
+--- Left, top, width and height in the view, without the shadow round it.
+function Core:corner()
+	local up = self.data.marks.up
+	local w, h = (up.w - 2 * up.pad) * SIGN, (up.h - 2 * up.pad) * SIGN
+	return self.w - GAP - w, self.h - GAP - h, w, h
+end
+
+function Core:onCorner(x, y)
+	local left, top, w, h = self:corner()
+	return x >= left and y >= top and x <= left + w and y <= top + h
 end
 
 --- The maps from the outermost one down to this one.
@@ -204,7 +222,9 @@ end
 
 function Core:look()
 	local now
-	if self.cursor and self.map and not (self.held and self.held.moved) then
+	if self.cursor and self.map and self:onCorner(self.cursor.x, self.cursor.y) and not (self.held and self.held.moved) then
+		now = self.way
+	elseif self.cursor and self.map and not (self.held and self.held.moved) then
 		local x, y = self:toSheet(self.cursor.x, self.cursor.y)
 		now = self:find(self.map, x, y, self.view.s)
 	end
@@ -220,14 +240,14 @@ end
 function Core:press(x, y, button)
 	self.cursor = { x = x, y = y }
 	self.goal = copy(self.view)
-	self.held = { x = x, y = y, button = button, from = copy(self.view), moved = false }
+	self.held = { x = x, y = y, button = button, from = copy(self.view), moved = false, corner = self:onCorner(x, y) }
 end
 
 function Core:move(x, y)
 	self.cursor = { x = x, y = y }
 	if self.over then self.dirty = true end     -- its name follows the cursor
 	local held = self.held
-	if held and held.button == 1 then
+	if held and held.button == 1 and not held.corner then
 		local dx, dy = x - held.x, y - held.y
 		if held.moved or math.abs(dx) + math.abs(dy) > DRAG then
 			held.moved = true
@@ -245,6 +265,10 @@ function Core:release(x, y, button)
 	local held = self.held
 	self.held = nil
 	self.cursor = { x = x, y = y }
+	if held and held.corner then                -- nothing under the way up can be clicked, not even on the outermost map
+		self:look()
+		return button == 1 and held.button == 1 and self:onCorner(x, y) and self:up()
+	end
 	if not held or held.moved or held.button ~= button
 		or math.abs(x - held.x) + math.abs(y - held.y) > DRAG then
 		self:look()
@@ -337,6 +361,7 @@ function Core:update(dt)
 	local over = self.over
 	self:ease(self.fades, self.map.areas, over and over.under, FADE, dt)
 	self:ease(self.lifts, self.map.points, over and over.kind == 'point' and over.index, LIFT, dt)
+	self:ease(self.glow, { self.way }, over and over.kind == 'up' and 1, LIFT, dt)
 end
 
 --- Light up number `lit`, which the cursor is over, and let the rest go out.

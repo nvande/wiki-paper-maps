@@ -10,6 +10,7 @@ local BAR = 30          -- height of the row of buttons
 local GROW = 1.16       -- how much larger a town gets under the cursor,
 local MOST = 1.9        -- and at most, where the map is so small that it couldn't be read otherwise
 local READABLE = 13     -- height of a name in pixels
+local IDLE = 0.45       -- how solid the way up is on the outermost map, from which there is none
 local FAINT = 0.5       -- how solid a place is that has no map to open
 
 local View = {}
@@ -172,17 +173,31 @@ function View:draw()
 		local x, y = core:toView(px, py)
 		out[#out + 1] = picture(marks.here, x - 13, y - 13, 26, 26, core:turned())
 	end
+	-- The way up, a scrap of paper that stays in the corner. It lights up like a town.
+	local left, top, wide, high = core:corner()
+	local lift = core.way and core.glow[1] or 0
+	local function scrap(texture, alpha)
+		local k = wide / (texture.w - 2 * marks.up.pad) * (1 + 0.05 * lift)
+		local w, h = texture.w * k, texture.h * k
+		out[#out + 1] = picture(texture, left + (wide - w) / 2, top + (high - h) / 2, w, h, alpha)
+	end
+	if lift < 1 then scrap(marks.up, core.way and 1 or IDLE) end
+	if lift > 0 then scrap(marks.up_lit, lift) end
 	-- A town whose own name can be read needs no label.
 	local tag = over and over.kind == 'point' and over.item.piece and over.item.tag
 	if over and core.cursor and not (tag and tag.h * s * grown(over.item, s) >= READABLE - 2) then
 		-- Beside the cursor, on whichever side has room.
 		local x, y = core.cursor.x, core.cursor.y
-		local left, above = x > core.w * 0.75, y > core.h - 70
+		local before, above = x > core.w * 0.75, y > core.h - 70
+		local position = v2(util.round(x + (before and -14 or 20)), util.round(y + (above and -14 or 20)))
+		if over.kind == 'up' then                -- over the scrap, not on it
+			before, above, position = true, true, v2(util.round(left + wide), util.round(top - 8))
+		end
 		out[#out + 1] = {
 			template = I.UIToolkit.Templates.box { padding = 6, background = 'solid' },
 			props = {
-				position = v2(util.round(x + (left and -14 or 20)), util.round(y + (above and -14 or 20))),
-				anchor = v2(left and 1 or 0, above and 1 or 0),
+				position = position,
+				anchor = v2(before and 1 or 0, above and 1 or 0),
 			},
 			content = ui.content {
 				{ template = I.UIToolkit.Templates.header(), props = { text = over.item.name } },
