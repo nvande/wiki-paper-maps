@@ -75,7 +75,8 @@ forces some, `--redraw` all. `images/README.md` says how to replace a satellite 
 - **Tamriel** is put together from the pictures of the provinces and their planning maps, so it needs at least two of them (or
   `--tiles`). With only Morrowind's the atlas starts at Morrowind.
 - **All of Tamriel's land** is drawn from the picture in `images/satellite/tamriel/`, with the provinces' own pictures laid over what is
-  built and thin cloud over the rest. The provinces light up to their borders. Without that picture the sheet ends where the
+  built and thin cloud over the rest. A thick bank of cloud lies on the open ocean all round, as on the other maps; `charted` in
+  `atlas.py` says how far it keeps from the coasts, towns and names. The provinces light up to their borders. Without that picture the sheet ends where the
   provinces' pictures and planning maps do.
 - **Skyrim and Cyrodiil** show the whole province if there is a planning map for it. What is released lights up on it and opens
   a map of its own: the Reach and the Kingdom of Anvil. `--released` leaves the planning maps out, and those two hang straight from Tamriel.

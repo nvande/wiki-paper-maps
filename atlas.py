@@ -802,6 +802,7 @@ class Chart:
     woods: object = None
     key: bool = False       # a legend, though it isn't a zone
     cloudiness: float = .56 # how much of `cover` lies under cloud
+    hilly: bool = True      # hills and trees read off the picture; not where the ranges were set by hand
     clear: object = None    # the drawing before the clouds came over it
 
     def draw(self, plate, sea, img, theme):
@@ -829,7 +830,7 @@ class Chart:
         if self.wild:
             plate = self.streets(plate, f, theme)
             self.sierra(pen, sea, f, theme, rng, spots, names)
-        if not self.wild or not self.known.all():                # on a province's own sheet the ranges are enough
+        if self.hilly and (not self.wild or not self.known.all()):    # on a province's own sheet the ranges are enough
             self.relief(pen, img, sea, f, theme, rng, spots, names)
         for name, line in self.roads:
             (self.track if name == "track" else self.road)(pen, line, f, theme)
@@ -1667,9 +1668,27 @@ def joined(args, source, pictures, plans):
     return finish(args, source, ext, shown, "Tamriel", "As Far As Is Known", "", got, (), more)
 
 
+def charted(water, places, ext, ppc, reach=8.5):
+    """What of the continent's map is clear of the clouds round it: the land with the sea along its coasts, and round
+    everything that has a name. Beyond lies the open ocean."""
+    small = ext.w * 4, ext.h * 4
+    land = despeck(cv2.resize((~water).astype(np.float32), small, interpolation=cv2.INTER_AREA) > .5, 40 * 16)      # islets don't hold clouds off
+    near = np.uint8(land)
+    for p in places:
+        x, y = ext.pixel(p.x, p.y, 4)
+        if p.kind == "land":                                     # a sea's name is wide; those of lands lie on land
+            cv2.ellipse(near, (round(x), round(y)), (round(.75 * len(p.name) * 4), 6), 0, 0, 360, 1, -1)
+        else:
+            cv2.circle(near, (round(x), round(y)), 6, 1, -1)
+    far = cv2.distanceTransform(1 - near, cv2.DIST_L2, 5) / 4
+    ragged = far + 2.2 * (noise(seeded("Tamriel", "ocean"), small[1], small[0], 40, 3) - .5)
+    open_ = despeck(ragged < reach, 200 * 16, True)              # no lone cloud in a strait
+    return cv2.resize(np.uint8(open_), (ext.w * ppc, ext.h * ppc), interpolation=cv2.INTER_NEAREST) > 0
+
+
 def whole_continent(args, source, path):
     """The continent with all of its land, from images/satellite/tamriel. What the mods have built is laid over it
-    from their own pictures; the rest goes under broken cloud."""
+    from their own pictures; the rest goes under broken cloud, and the ocean all round under a thick bank of it."""
     img = cv2.imread(str(path), cv2.IMREAD_COLOR)
     if img is None:
         raise RuntimeError(f"could not read {path}")
@@ -1721,8 +1740,8 @@ def whole_continent(args, source, path):
     for w in ("cyrodiil", "skyrim"):
         shown += [Place(n, x, y, 1, 9 if k == "capital" else 10, w) for n, x, y, k in FACTS[w]["whole"]["towns"] if k in ("capital", "city") and n not in here]
     shown += [Place(n, x, y, 1, 10.5, "") for n, x, y, _ in EVERYWHERE["towns"]] + [Place(n, x, y, 105, v, "") for n, x, y, v in EVERYWHERE["labels"]]
-    got = (img, water, np.ones(water.shape, bool)) + ((crags, woods) if crags.any() else ())
-    more = dict(cover=~water & ~real & (shore > .7), real=real, blocks=blocks if blocks.any() else None, wild=wild, small=.60, cloudiness=.44)
+    got = (img, water, charted(water, shown, ext, ppc)) + ((crags, woods) if crags.any() else ())
+    more = dict(hilly=False, cover=~water & ~real & (shore > .7), real=real, blocks=blocks if blocks.any() else None, wild=wild, small=.60, cloudiness=.44)
     return finish(args, source, ext, shown, "Tamriel", "As Far As Is Known", "", got, (), more)
 
 
