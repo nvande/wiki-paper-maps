@@ -338,3 +338,27 @@ The adapted maps are released under the same licence.
 - Marav: https://en.uesp.net/wiki/Project_Tamriel:Cyrodiil/Marav
   original image: https://images.uesp.net/a/aa/PC3-map-Marav.jpg
   banner: https://images.uesp.net/0/09/TD3-banner-Anvil.png
+- Mournhold: https://en.uesp.net/wiki/Tribunal:Mournhold
+  original image: https://images.uesp.net/9/99/TR-map-Mournhold_02.jpg
+  and: https://images.uesp.net/0/05/TR-map-Temple_Courtyard.jpg
+  and: https://images.uesp.net/5/5d/TR-map-Godsreach.jpg
+  and: https://images.uesp.net/4/44/TR-map-Great_Bazaar.jpg
+  and: https://images.uesp.net/2/23/TR-map-Plaza_Brindisi_Dorom.jpg
+  and: https://images.uesp.net/7/7c/TR-map-Royal_Palace.jpg
+- Mournhold: Temple Courtyard: https://en.uesp.net/wiki/Tribunal:Temple_Courtyard
+  original image: https://images.uesp.net/0/05/TR-map-Temple_Courtyard.jpg
+- Mournhold: Godsreach: https://en.uesp.net/wiki/Tribunal:Godsreach
+  original image: https://images.uesp.net/5/5d/TR-map-Godsreach.jpg
+- Mournhold: Great Bazaar: https://en.uesp.net/wiki/Tribunal:Great_Bazaar
+  original image: https://images.uesp.net/4/44/TR-map-Great_Bazaar.jpg
+- Mournhold: Plaza Brindisi Dorom: https://en.uesp.net/wiki/Tribunal:Plaza_Brindisi_Dorom
+  original image: https://images.uesp.net/2/23/TR-map-Plaza_Brindisi_Dorom.jpg
+- Mournhold: Royal Palace: https://en.uesp.net/wiki/Tribunal:Royal_Palace
+  original image: https://images.uesp.net/7/7c/TR-map-Royal_Palace.jpg
+- Raven Rock: https://en.uesp.net/wiki/Bloodmoon:Raven_Rock
+  original image: https://images.uesp.net/b/b8/BM-map-Raven_Rock.jpg
+- Skaal Village: https://en.uesp.net/wiki/Bloodmoon:Skaal_Village
+  original image: https://images.uesp.net/9/9d/BM-map-Skaal_Village.jpg
+- Fort Frostmoth: https://en.uesp.net/wiki/Bloodmoon:Fort_Frostmoth
+  original image: https://images.uesp.net/e/e4/BM-map-Fort_Frostmoth.jpg
+  banner: https://images.uesp.net/b/b9/MW-banner-Imperial.png
