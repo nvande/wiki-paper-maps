@@ -76,7 +76,7 @@ If you would rather keep each download in a folder of its own, that works too. A
 [*][b]Previous[/b] and [b]Next[/b]: leaf through the maps of a city that has several.
 [/list]
 
-The atlas opens on the most detailed province, section or region map of where you are, and a red marker shows your position. Indoors, it shows the last place you were outside.
+The first time, the atlas opens on the most detailed province, section or region map of where you are. After that it opens just as you closed it: the same map, zoom and spot, even after you restart the game. A red marker shows your position. Indoors, it shows the last place you were outside.
 
 Towns that grow and turn gold under the cursor have a map of their own. Places in faint black and white don't, so a click on one goes to the land beneath it.
 

@@ -143,6 +143,22 @@ function Core:canBack()
 	return #self.history > 0
 end
 
+--- What to remember of the open map, so that `restore` can show it again. Measured against the sheet, whose picture
+--- may have another size in the next version. A map that is shown whole has no spot, and will fit a window of any size.
+function Core:remember()
+	local map, v = self.map, self.goal
+	if not map then return nil end
+	if v.s <= self:fitting(map) * 1.001 then return { map = map.id } end
+	return { map = map.id, x = v.x / map.width, y = v.y / map.height, s = v.s * map.width }
+end
+
+--- Show what was remembered. Returns false if there is nothing, or if that map isn't installed any more.
+function Core:restore(was)
+	local map = was and was.map and self:get(was.map)
+	if not map then return false end
+	return self:show(map.id, was.s and { x = was.x * map.width, y = was.y * map.height, s = was.s / map.width } or nil)
+end
+
 --- One level out: from a town to its region, and so on.
 function Core:up()
 	return self.map ~= nil and self.map.parent ~= nil and self:open(self.map.parent)

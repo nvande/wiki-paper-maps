@@ -41,7 +41,7 @@ def tiny():
 class Game:
     """The mod in a pretend game. `log` holds errors, sounds and messages; `painted` the widgets by element."""
 
-    def __init__(self, data=None, w=1600, h=900):
+    def __init__(self, data=None, w=1600, h=900, stored=None):
         self.lua, self.log, self.painted = lupa.LuaRuntime(unpack_returned_tuples=True), [], {}
         g, data = self.lua.globals(), data or tiny()
         names = {m["texture"]["path"] for m in data["maps"].values()} | {q["light"]["texture"]["path"] for m in data["maps"].values() for q in m.get("areas", [])} \
@@ -49,6 +49,7 @@ class Game:
             | {q["path"] for q in data["marks"].values()}
         g.HOST = self.lua.table(paint=lambda i, s: self.painted.__setitem__(i, json.loads(s)), destroy=lambda i: self.painted.pop(i, None),
                                 log=lambda k, t: self.log.append((k, str(t))), pictures=self.lua.table_from({n: True for n in names}))
+        g.HOST.stored = self.lua.table_from(stored or {}, recursive=True)
         code = {f"scripts.TamrielAtlas.{n}": (HERE / "viewer/mod/scripts/TamrielAtlas" / f"{n}.lua").read_text("utf8") for n in ("core", "view", "player")}
         code["scripts.TamrielAtlas.data"] = "return " + build.lua(data)
         g.SOURCES = self.lua.table_from(code)
@@ -68,6 +69,11 @@ class Game:
 
     def key(self, symbol, code=0):
         self.g.key(code, symbol)
+
+    def stored(self):
+        """What the mod has stored, to start another game with."""
+        plain = lambda t: {k: plain(v) for k, v in t.items()} if lupa.lua_type(t) == "table" else t
+        return plain(self.lua.globals().HOST.stored)
 
     @property
     def state(self):
@@ -120,15 +126,76 @@ class Game:
 def test_opens_where_the_player_is():
     g = Game()
     assert g.state["map"] == "land", g.state                     # cell 1, 7 is on Land
-    g.key("n"), g.run()
-    assert not g.g.isOpen()
-    g.g.player(100, 100, True), g.key("n"), g.run()
-    assert g.state["map"] == "world"                             # and this is nowhere
+    core = g.lua.eval("function(x, y) local c = GAME.core(); c:setPlayer(x, y); return c:home() end")
+    assert core(100, 100) == "world"                             # and this is nowhere
 
 
 def test_indoors_keeps_the_last_place():
     g = Game()
-    g.key("n"), g.run(), g.g.player(0, 0, False), g.key("n"), g.run()
+    g.g.player(100, 100, False), g.run()
+    assert g.lua.eval("function() return GAME.core():home() end")() == "land"
+
+
+def zoomed_in():
+    """A game in which Land has been zoomed into and dragged."""
+    g = Game()
+    g.hover(300, 300)
+    for _ in range(6):
+        g.g.wheel(1), g.run(.3)
+    g.send("mousePress", 400, 400, 1), g.send("mouseMove", 420, 470, 1), g.send("mouseRelease", 420, 470, 1), g.run()
+    return g
+
+
+def same(a, b):
+    return a["map"] == b["map"] and all(abs(a[k] - b[k]) < .01 for k in "xys")
+
+
+def test_opens_as_it_was_closed():
+    """The same map, spot and zoom, wherever the player has gone meanwhile, and Back still works."""
+    for key in ("n", "escape"):
+        g = zoomed_in()
+        before = g.state
+        assert before["s"] > 1 and abs(before["x"] - 500) > 20 and abs(before["y"] - 500) > 20
+        g.key(key), g.run()
+        assert not g.g.isOpen()
+        g.g.player(100, 100, True), g.key("n"), g.g.frame(1 / 60)
+        assert same(g.state, before), (before, g.state)          # at once, not by gliding there
+        g.run()
+        assert same(g.state, before), (before, g.state)
+    g.press_button("World")
+    g.key("n"), g.run(), g.key("n"), g.run()
+    assert g.state["map"] == "world"
+    g.press_button("Back")
+    assert same(g.state, before), (before, g.state)
+
+
+def test_closed_while_still_zooming():
+    g = zoomed_in()
+    g.g.wheel(-2), g.key("n"), g.run(), g.key("n"), g.run()
+    closed = g.state
+    g = zoomed_in()
+    g.g.wheel(-2), g.run()
+    assert same(g.state, closed), (g.state, closed)              # where the zoom was going
+
+
+def test_remembers_after_the_game_is_started_again():
+    g = zoomed_in()
+    before = g.state
+    g.key("n"), g.run()
+    assert same(Game(stored=g.stored()).state, before)
+    data = tiny()                                                # a newer version, with a larger picture of Land
+    land = data["maps"]["land"]
+    land.update(width=2000, height=2000, plate=dict(x=200, y=200, w=1600, h=1600))
+    now = Game(data, stored=g.stored()).state
+    assert abs(now["x"] / 2 - before["x"]) < .01 and abs(now["s"] * 2 - before["s"]) < .01, (before, now)
+    g = Game()                                                   # shown whole, it fits another screen too
+    g.key("n"), g.run()
+    s = Game(w=1024, h=768, stored=g.stored()).state
+    assert s["map"] == "land" and abs(s["s"] - min(s["w"], s["h"]) / 1000) < .002
+
+
+def test_a_remembered_map_that_is_gone():
+    g = Game(stored=dict(TamrielAtlasMemory=dict(last=dict(map="removed", x=.5, y=.5, s=2000))))
     assert g.state["map"] == "land"
 
 

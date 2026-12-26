@@ -3,7 +3,8 @@
 -- a property, event or module that the game doesn't have is an error here too.
 --
 -- HOST is given by whoever runs this: paint(id, json), destroy(id), log(kind, text), and `pictures`,
--- the set of textures that exist. `files`, if given, holds the other files that vfs.fileExists should find. SOURCES holds the mod's scripts by name.
+-- the set of textures that exist. `files`, if given, holds the other files that vfs.fileExists should find.
+-- `stored`, if given, is a table that keeps what the mod stores, for the next start. SOURCES holds the mod's scripts by name.
 
 local BORDER, HEADER = 4, 20    -- as in the toolkit's window.lua
 local screen = { w = 1920, h = 1080 }
@@ -333,7 +334,7 @@ I.UI = {
 		if old ~= new then queue.events[#queue.events + 1] = { 'UiModeChanged', { oldMode = old, newMode = new } } end
 	end,
 }
-local defaults = {}
+local defaults, stored = {}, HOST.stored or {}
 I.Settings = {
 	registerPage = function(o) if not (o.key and o.l10n and o.name) then fail('a settings page needs key, l10n and name', 2) end end,
 	registerGroup = function(o)
@@ -352,7 +353,28 @@ local modules = {
 	['openmw.self'] = player,
 	['openmw.input'] = { KEY = { Backspace = 42 }, CONTROLLER_BUTTON = { A = 0, B = 1 } },
 	['openmw.ambient'] = { playSound = function(name) HOST.log('sound', name) end },
-	['openmw.storage'] = { playerSection = function(key) return { get = function(_, k) return defaults[key][k] end } end },
+	['openmw.storage'] = { playerSection = function(key)
+		return {
+			get = function(_, k)
+				local v = (stored[key] or {})[k]
+				if v == nil then v = (defaults[key] or {})[k] end
+				if type(v) ~= 'table' then return v end
+				return setmetatable({}, { __index = v, __newindex = function() fail('what is stored cannot be changed', 2) end })
+			end,
+			set = function(_, k, v)
+				local kept = v
+				if type(v) == 'table' then
+					kept = {}
+					for n, q in pairs(v) do
+						if type(q) == 'table' or type(q) == 'function' then fail('the stand-in stores only plain values', 2) end
+						kept[n] = q
+					end
+				end
+				stored[key] = stored[key] or {}
+				stored[key][k] = kept
+			end,
+		}
+	end },
 	['openmw.vfs'] = { fileExists = function(name)
 		if type(name) ~= 'string' then fail('fileExists needs a path', 2) end
 		return HOST.files ~= nil and HOST.files[name] == true
@@ -465,6 +487,8 @@ function GAME.count()
 	for _ in pairs(elements) do n = n + 1 end
 	return n
 end
+
+function GAME.core() return script.interface.core end
 
 function GAME.isOpen() return script ~= nil and script.interface.isOpen() end
 

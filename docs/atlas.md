@@ -60,7 +60,9 @@ GitHub Pages serves the branch `gh-pages`, which holds the contents of `build/si
 ## In the game
 
 `output/` is the same data directory that the town maps are in. Add it in the launcher, and switch on `UIToolkit.omwscripts` and `TamrielAtlas.omwscripts`.
-**N** opens and closes it (changeable under Options > Scripts). It opens on the closest map that the player is on.
+**N** opens and closes it (changeable under Options > Scripts). It opens just as it was closed: the same map, zoom and spot, also after
+loading a save or starting the game again. The very first time, or if that map isn't installed any more, it opens on the closest map that the player is on.
+This is kept in OpenMW's player storage, not in the save, so all characters share it.
 
 | | |
 | --- | --- |

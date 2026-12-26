@@ -28,6 +28,7 @@ I.Settings.registerGroup {
 	},
 }
 local settings = storage.playerSection(SETTINGS)
+local memory = storage.playerSection('TamrielAtlasMemory')      -- outlasts the game, whether it is saved or not
 
 local view
 local core = Core.new(data, {
@@ -51,16 +52,13 @@ local function setUp()
 
 	function Handler:onOpened(window)
 		findPlayer()
-		core.history = {}
 		core.before, core.map = nil, nil
-		core:show(core:home())
-		view = View.new(core, window)
-		core.goal = core:whole(core.map)
-		core.view = core:whole(core.map)
-		core.dirty = true
+		view = View.new(core, window)       -- first, as a view can only be restored once the size of the window is known
+		if not core:restore(memory:get('last')) then core:show(core:home()) end
 	end
 
 	function Handler:onClosed()
+		memory:set('last', core:remember())
 		if view then view:close() end
 		view = nil
 		core.cursor, core.over, core.held = nil, nil, nil
