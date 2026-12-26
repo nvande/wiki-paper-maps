@@ -683,7 +683,7 @@ def key_colours(theme, count):
 
 KEYWORDS = [("hlaalu", "hlaalu"), ("redoran", "redoran"), ("telvanni", "telvanni"), ("indoril", "indoril"),
             ("dres", "dres"), ("temple", "temple"), ("ordinator", "temple"), ("imperial", "imperial"),
-            ("empire", "imperial"), ("legion", "imperial"), ("east empire", "imperial"),
+            ("empire", "imperial"), ("legion", "imperial"), ("east empire", "imperial"), ("skaal", "nord"),
             ("ashlander", "ashlander"), ("shinathi", "ashlander")]
 
 

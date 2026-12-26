@@ -147,7 +147,8 @@ WATERS = re.compile(r"\b(river|lake|sea|bay|gulf|ocean|strait|sound|pond|falls|r
 
 
 def read_places(source, world):
-    out, seen = [], set()
+    """The places of UESP's interactive map, and those that aren't on it: Mournhold is a world of its own in the game."""
+    out, seen = [Place(n, x, y, icon, level, world.key) for n, x, y, icon, level in FACTS[world.key].get("places", [])], set()
     for q in json.loads(source.get(PLACES.format(id=world.id)))["locations"]:
         name = q["name"].strip()
         if q["iconType"] not in KINDS or not q.get("visible", 1) or not name or re.search(r"\(disabled\)|,", name, re.I):

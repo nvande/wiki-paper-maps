@@ -8,6 +8,10 @@
 		"cells": [-28, -57, 49, 34]
 	},
 	"about": "Borders in game cells (x east, y north). The first section whose outline holds a spot owns it, so later outlines may be drawn loosely where an earlier one covers them. The line down the mainland follows the eastern edge of Aanthirin and Orethan Fields; see docs/atlas-notes.md.",
+	"places": [
+		["Mournhold", 23, -28, 1, 10]
+	],
+	"about_places": "Name, x, y, icon and level of places that UESP's interactive map doesn't have. Mournhold lies where Tamriel Rebuilt's concept map of August 2026 (File:TR3-map-Regions.jpg) has Almalexia. Take it out when the city is released and on the interactive map.",
 	"sections": [
 		{
 			"id": "solstheim",

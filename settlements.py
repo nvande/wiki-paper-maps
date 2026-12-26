@@ -14,7 +14,8 @@ import numpy as np
 KINDS = ("city", "town", "village", "hamlet")
 GREAT = {"Solitude": "skyrim", "Almalexia": "morrowind", "Vivec": "morrowind", "Imperial City": "cyrodiil", "Wayrest": "high rock", "Sentinel": "hammerfell",
          "Falinesti": "valenwood", "Senchal": "elsweyr", "Lilmoth": "black marsh", "Alinor": "summerset"}
-CALLED = {"Haafingar": "Solitude"}      # as Project Tamriel's plan of Skyrim has it
+CALLED = {"Haafingar": "Solitude",       # as Project Tamriel's plan of Skyrim has it
+          "Mournhold": "Almalexia"}      # its heart, and all of it that can be visited so far
 SEA = (120, 158, 170)
 
 

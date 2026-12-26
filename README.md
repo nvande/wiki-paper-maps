@@ -46,16 +46,16 @@ Tesseract is only needed for `--redraw-numbers`.
 Add `output` as a data directory in the OpenMW launcher. Later runs with the
 same `--pack` add to the pack.
 
-`--all` goes through the settlements on all four wiki Places pages and makes every one that
+`--all` goes through the settlements on all four wiki Places pages, and those of the two expansions, and makes every one that
 has a keyed map: Tamriel Rebuilt down to outposts (Tier VII), the base game with its forts,
-strongholds and Ashlander camps, and Cyrodiil and Skyrim with their forts and camps. Those without are listed at
+strongholds and Ashlander camps, Tribunal's Mournhold, Bloodmoon's towns on Solstheim, and Cyrodiil and Skyrim with their forts and camps. Those without are listed at
 the end. It can be stopped at any time: `--all --missing` only makes what isn't in the pack.
 A download that times out or breaks off is tried three times before the town is given up.
 
 Names are looked up everywhere; spelling is forgiving, so `Aldruhn` works. `--province`
 looks in one place only: `rebuilt` (Tamriel Rebuilt), `morrowind` (the base game),
-`cyrodiil` or `skyrim`. A city whose quarters have pages of their own is made in one go, all in the
-city's style: Anvil with its quarters, and Vivec with every canton that has a keyed map. A
+`tribunal`, `bloodmoon`, `cyrodiil` or `skyrim`. A city whose quarters have pages of their own is made in one go, all in the
+city's style: Anvil with its quarters, Mournhold with its districts, and Vivec with every canton that has a keyed map. A
 quarter can also be asked for by itself: `python wikimap.py "Garden Quarter"`.
 
 The script checks each page for numbers layered over the map with HTML. If it

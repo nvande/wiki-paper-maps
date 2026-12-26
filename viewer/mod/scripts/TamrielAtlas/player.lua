@@ -6,10 +6,14 @@ local input = require('openmw.input')
 local ambient = require('openmw.ambient')
 local storage = require('openmw.storage')
 local player = require('openmw.self')
+local vfs = require('openmw.vfs')
 local I = require('openmw.interfaces')
 
 local Core = require('scripts.TamrielAtlas.core')
 local data = require('scripts.TamrielAtlas.data')
+if vfs.fileExists('scripts/TamrielAtlas/split.lua') then       -- it came as several downloads, and not all may be here
+	data = require('scripts.TamrielAtlas.parts')(data, require('scripts.TamrielAtlas.split'), vfs.fileExists)
+end
 
 local v2 = util.vector2
 local WINDOW, SETTINGS, CELL = 'tamriel-atlas', 'SettingsPlayerTamrielAtlas', 8192

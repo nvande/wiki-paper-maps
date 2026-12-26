@@ -73,6 +73,18 @@ GitHub Pages serves the branch `gh-pages`, which holds the contents of `build/si
 A right-click closes the menu in the game, so it leads one level out on the testing page only.
 `way_up` and `zoom_parts` in `build_atlas.py` draw the button and the zoom. `python build_atlas.py --page` is enough after a change to them.
 
+## Separate downloads
+
+    python bundle.py             # from the finished atlas in output/, into build/downloads/
+
+Not everyone plays with everything, so the mod is also given out in parts: the base game with its expansions, Tamriel Rebuilt, Project
+Cyrodiil, and Skyrim: Home of the Nords. The base file has the scripts and the data of the whole atlas. `split.lua` in it says what belongs to
+which part, and `parts.lua` takes out what isn't installed: its maps, its towns on other maps, and the land that would lead there. It knows a part by
+`textures/TamrielAtlas/parts/<part>.txt`. Without a `split.lua`, as in `output/`, the atlas is whole.
+
+Morrowind's and Vvardenfell's sheets have bare paper where the names of Tamriel Rebuilt's towns go, so for those without it `bundle.py` draws both again
+without the gaps (`without`), and keeps them in `build/alone`. All parts belong to one build: don't mix them.
+
 ## Building
 
 `build_atlas.py` draws the sheets with `atlas.py` and keeps them in `build/sheets` (`build/sheets-stand-in` for `--stand-in`). A sheet is drawn again when its satellite
@@ -84,11 +96,14 @@ forces some, `--redraw` all. `images/README.md` says how to replace a satellite 
 - **Places** are kept out of the sheets, sign and name. All of them lie on top as pieces. Those with a map
   of their own grow and turn gold under the cursor. The others are black and white, half transparent (`FAINT` in `view.lua`) and stay as they are; a click on one goes to the land under it. Names of lands and waters, and the legend,
   stay in the sheet. `--no-overlay-places` prints the places that have no map into the sheet instead. Switching draws no sheet again.
-- **Dots:** on Tamriel's sheet every settlement is a dot in full colour, and a click on one goes to the province under it.
+- **Dots:** on Tamriel's sheet every settlement is a dot, and a click on one goes to the province under it. Those with a map of their own further in
+  are in full colour; the others are black and white and half transparent, also when the map belongs to a download that isn't installed.
   All other sheets have the settlements' signs. `finish` in `atlas.py` decides it.
 - **Signs of settlements** are in `settlements.py`: a city, town, village and hamlet for each of the nine provinces, drawn after its
   buildings, and a sign of its own for each great city (`GREAT` there). Haafingar, as Project Tamriel's plan calls it, has Solitude's.
-  Almalexia's waits until the city is on the interactive map, and the sets of the six provinces without a sheet until they have one.
+  Mournhold has Almalexia's until the rest of the city is built; the sets of the six provinces without a sheet until they have one.
+- **Mournhold** stands apart from the mainland in the game and isn't on the interactive map, so `places` in `data/morrowind.json` gives it a place. It is where Tamriel
+  Rebuilt's concept map has Almalexia.
 - **The key** of a sheet is laid on the clouds if a bank is wide enough, as nothing is lost there, and else where it hides least. It keeps
   off the compass, whose lines pass under it. `legend` in `atlas.py` decides it.
 - **Regions** need their wiki pages, to know which places belong to them. Those that can't be read are left out and named.

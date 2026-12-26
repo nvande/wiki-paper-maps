@@ -64,6 +64,7 @@ class WikiMap:
     rustic: bool = False                         # small places get a cheap hand-drawn map
     one_line: bool = False                       # room for the whole name in one row
     metropolis: bool = False                     # the largest cities get a wax seal
+    sources: list = field(default_factory=list)  # other pictures that this one is put together from
     city: bool = False                           # cities of any size have a colour of their own
     town: str = ""                               # page name, shared by all maps of a place
     district: str = ""                           # what this map shows, if not the whole town
@@ -113,9 +114,13 @@ def fetch(url, cache, refresh=False):
 
 
 # Where the pages of each part of the world are kept: Tamriel Rebuilt, the base game,
-# Project Cyrodiil and Skyrim: Home of the Nords.
+# Project Cyrodiil, Skyrim: Home of the Nords, and the base game's two expansions.
 PROVINCES = dict(rebuilt="Tamriel_Rebuilt:", morrowind="Morrowind:", cyrodiil="Project_Tamriel:Cyrodiil/",
-                 skyrim="Project_Tamriel:Skyrim/")
+                 skyrim="Project_Tamriel:Skyrim/", tribunal="Tribunal:", bloodmoon="Bloodmoon:")
+# The expansions' settlements, with their tiers. Their lists on the wiki have no headings to go by, and nothing will be added to them.
+EXPANSIONS = dict(tribunal={"Mournhold": 2}, bloodmoon={"Raven Rock": 5, "Skaal Village": 6, "Thirsk": 6, "Fort Frostmoth": 7})
+MOURNHOLD = ("Temple Courtyard", "Godsreach", "Great Bazaar", "Plaza Brindisi Dorom", "Royal Palace")      # its parts have pages of their own
+NOT_FREE = ("TR-map-Mournhold.jpg",)                             # a scan of the map that came with the game, which is Bethesda's
 
 
 def page_url(name, province="rebuilt"):
@@ -547,6 +552,85 @@ def join_vivec(maps, name):
     return join_city(maps, "Vivec", name)
 
 
+def join_mournhold(maps, name=""):
+    """The pages of Tribunal's city don't say where it is or whose: it is the heart of Almalexia, and the Temple's."""
+    for m in maps:
+        for q in [m] + m.parts:
+            q.region, q.alignment = "Almalexia", "Tribunal Temple"
+    return join_city(maps, "Mournhold", name) if name else maps
+
+
+PAPER, WRITING = (198, 222, 232), (30, 36, 46)                   # blue, green, red
+
+
+def on_paper(img, writing=True):
+    """A plan cut out against black, as Mournhold's are, laid on light paper. The white writing and lines beside it turn to
+    ink, or go. Returns the picture and where the plan itself is."""
+    grey = img.max(2)
+    n, part, stats, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(np.uint8(grey > 26), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)))
+    light = np.bincount(part.ravel(), (grey > 150).ravel(), n) / np.maximum(stats[:, cv2.CC_STAT_AREA], 1)
+    big = [i for i in range(1, n) if stats[i, cv2.CC_STAT_AREA] > .0022 * grey.size and light[i] < .5]
+    keep = np.uint8(np.isin(part, big))
+    rim = cv2.dilate(keep, np.ones((13, 13), np.uint8)) & np.uint8((grey > 10) & (cv2.dilate(np.uint8(grey > 110), np.ones((5, 5), np.uint8)) == 0))
+    keep = cv2.morphologyEx(keep | cv2.morphologyEx(rim, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))      # dark walls too
+    m, area, size, _ = cv2.connectedComponentsWithStats(np.uint8(keep == 0))
+    keep[(area > 0) & (size[area, cv2.CC_STAT_AREA] < .01 * grey.size)] = 1     # what is dark inside a building stays
+    ink = (grey.astype(np.float32) / 255 * writing)[..., None]
+    paper = np.array(PAPER, np.float32) * (1 - ink) + np.array(WRITING, np.float32) * ink
+    k = cv2.GaussianBlur(keep.astype(np.float32), (0, 0), .8)[..., None]
+    return np.uint8(np.clip(img * k + paper * (1 - k), 0, 255)), keep > 0
+
+
+def mournhold_part(img, keyed):
+    """One of Mournhold's parts. A plan with a key needs no writing beside it. The others keep theirs, but for the legend and
+    the signature in their corners, and get bare paper at the sides, so that the compass finds a place clear of it."""
+    if keyed:
+        return on_paper(img, False)[0]
+    img, (h, w) = img.copy(), img.shape[:2]
+    legend = img[:int(.10 * h), int(.87 * w):]
+    if np.median(legend) < 8 and (legend.max(2) > 150).any() and (cv2.cvtColor(legend, cv2.COLOR_BGR2HSV)[..., 1][legend.max(2) > 200] > 150).mean() > .1:
+        legend[:] = 0                                            # the yellow square of "Doorway"
+    img[int(.93 * h):, int(.70 * w):] = 0
+    out = on_paper(img)[0]
+    side = int(.20 * w)
+    return cv2.copyMakeBorder(out, int(.03 * h), int(.03 * h), side, side, cv2.BORDER_CONSTANT, value=PAPER)
+
+
+def mournhold_whole(plans):
+    """The city as one picture, from the plans of its five parts, {name: picture}, set out as on the wiki's small TR-map-Mournhold_02."""
+    S = 5                                                        # to one pixel of that one
+    where = {"Temple Courtyard": (79, 2, 375, 188), "Godsreach": (8, 162, 195, 306), "Great Bazaar": (256, 162, 440, 306),
+             "Plaza Brindisi Dorom": (126, 272, 326, 406), "Royal Palace": (202, 194, 249, 250)}
+    names = {"Temple Courtyard": (92, 10, "Temple"), "Godsreach": (42, 140, "Godsreach"), "Great Bazaar": (404, 146, "Great Bazaar"),
+             "Plaza Brindisi Dorom": (386, 372, "Plaza|Brindisi Dorom"), "Royal Palace": (412, 98, "Royal Palace")}
+    out = Image.new("RGB", (452 * S, 424 * S), PAPER[::-1])
+    d = ImageDraw.Draw(out)
+    for line in (((141, 147), (101, 187)), ((311, 147), (351, 187)), ((99, 281), (166, 304)), ((349, 281), (284, 304)), ((226, 184), (226, 198)), ((226, 246), (226, 276)),
+                 ((250, 196), (376, 104))):                      # the gates lead across; and a line to the palace
+        d.line([(x * S, y * S) for x, y in line], fill=WRITING[::-1], width=S if line[0] != (250, 196) else 2)
+    for name, (x0, y0, x1, y1) in where.items():
+        img = plans[name]
+        hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
+        blue, green, red = (img[..., i].astype(int) for i in range(3))
+        mark = (hsv[..., 1] > 150) & (hsv[..., 2] > 150)         # doors and people
+        mark |= (red > 90) & (green < 45) & (blue < 45) & (cv2.dilate(np.uint8((blue > 170) & (green > 170)), np.ones((15, 15))) > 0)      # figures...
+        mark |= (np.minimum(blue, green) > 135) & (blue - red > 12) & (hsv[..., 1] < 120)         # ...and the glow round them
+        mark |= cv2.morphologyEx(np.uint8(img.min(2) > 215), cv2.MORPH_TOPHAT, np.ones((9, 9), np.uint8)) > 0 if name.startswith("Plaza") else False
+        clean = cv2.inpaint(img, cv2.dilate(np.uint8(mark), np.ones((7, 7), np.uint8)), 5, cv2.INPAINT_TELEA)
+        flat, there = on_paper(clean, False)
+        n, part, stats, mid = cv2.connectedComponentsWithStats(np.uint8(there))
+        h, w = there.shape                                       # the palace's plan shows its halls too; the courtyard is in the middle
+        i = max(range(1, n), key=lambda i: stats[i, cv2.CC_STAT_AREA] if name != "Royal Palace" else -np.hypot(mid[i][0] - w * .53, mid[i][1] - h * .47))
+        x, y, a, b = stats[i, :4]
+        cut = lambda q, how: cv2.resize(q[y:y + b, x:x + a], ((x1 - x0) * S, (y1 - y0) * S), interpolation=how)
+        out.paste(Image.fromarray(cut(flat, cv2.INTER_AREA)[..., ::-1]), (x0 * S, y0 * S), Image.fromarray(cut(np.uint8(part == i) * 255, cv2.INTER_LINEAR)))
+    font = ImageFont.truetype(str(HERE / "fonts" / "IMFellEnglish-Regular.ttf"), 13 * S)
+    for x, y, text in names.values():
+        for k, line in enumerate(text.split("|")):
+            d.text((x * S, (y + 13 * k) * S), line, font=font, fill=WRITING[::-1], anchor="mm")
+    return np.asarray(out)[..., ::-1].copy()
+
+
 def join_city(maps, city, page_title):
     """Make the maps on a quarter's page belong to its city.
 
@@ -644,7 +728,7 @@ def parse_page(html, url, underground=False, merge=True):
     soup = BeautifulSoup(html, "html.parser")
     body = soup.select_one("#mw-content-text") or soup
     slug = urllib.parse.unquote(url.rsplit("/", 1)[-1]).split(":", 1)[-1]
-    if province_of(url) == "morrowind":
+    if province_of(url) in ("morrowind", *EXPANSIONS):
         slug = plain_name(slug).replace(" ", "_")
     title = slug.replace("_", " ")
 
@@ -679,7 +763,7 @@ def parse_page(html, url, underground=False, merge=True):
     marks = {id(i): lift_overlay(i) for i in body.find_all("img")
              if not i.decomposed and (i.get("data-map") or MAP_IMG.search(i.get("src") or ""))}
     events = page_events(body)
-    pics = [i for i, e in enumerate(events) if e[0] == "img"]
+    pics = [i for i, e in enumerate(events) if e[0] == "img" and not full_size(e[1]).endswith(NOT_FREE)]
     heads = [i for i, e in enumerate(events) if e[0] == "head"]
     maps = []
     for n, i in enumerate(pics):
@@ -731,6 +815,8 @@ def parse_page(html, url, underground=False, merge=True):
             m.district = ""
     for m in maps:
         m.town = town
+        if province_of(url) == "bloodmoon":                      # stars that send the reader to a note on the page
+            m.key = [(n, name.rstrip("* ")) for n, name in m.key]
     return maps, skipped
 
 
@@ -759,6 +845,8 @@ KINDS = dict(
 
 def list_places(args, province="rebuilt"):
     """The settlements on the wiki's list, in its order: (page name, tier, is part of a city, page exists)."""
+    if province in EXPANSIONS:
+        return [(name, tier, False, True) for name, tier in EXPANSIONS[province].items()]
     soup = BeautifulSoup(fetch(page_url("Places", province), Path(args.cache), args.refresh), "html.parser")
     places, now, seen, city = [], None, set(), False
     for el in soup.find_all(["h1", "h2", "h3", "h4", "li", "a"]):
@@ -798,6 +886,8 @@ _tiers = {}
 def settlement_tiers(args, province="rebuilt"):
     """{lower-case name: tier} from the wiki's list of places."""
     spare = dict(cyrodiil=CYRODIIL_TIERS, morrowind=MORROWIND_TIERS, skyrim=SKYRIM_TIERS).get(province, TIERS)
+    if province in EXPANSIONS:
+        return {name.lower(): tier for name, tier in EXPANSIONS[province].items()}
     if args.html:                                                # working offline
         return spare
     if province not in _tiers:
@@ -3462,6 +3552,7 @@ def process(m, imgs, args, folder, prefix):
     sheet.save(prev / f"{safe}.png")
     ident, images = "uesp_tr_" + safe.lower(), [q.image_url for q in parts]
     forget(folder, prefix, m.page_url, set(images), keep=ident)
+    images += [u for q in parts for u in q.sources]
     man = folder / "pack.json"
     items = json.loads(man.read_text("utf8")) if man.exists() else {}
     items[ident] = dict(name=m.title + (f": {m.district}" if m.district else ""), file=file, width=sheet.width,
@@ -3478,7 +3569,7 @@ def main():
     ap.add_argument("-all", "--all", action="store_true",
                     help="every settlement on the wiki's lists that has a map, down to outposts (Tier VII)")
     ap.add_argument("--province", choices=["all"] + list(PROVINCES), default="all",
-                    help="only Tamriel Rebuilt (rebuilt), the base game (morrowind), "
+                    help="only Tamriel Rebuilt (rebuilt), the base game (morrowind) or its expansions (tribunal, bloodmoon), "
                          "Project Cyrodiil (cyrodiil) or Skyrim: Home of the Nords (skyrim)")
     ap.add_argument("--missing", action="store_true", help="skip towns that are already in the pack")
     ap.add_argument("--pack", default="UESP Paper Maps", help="name of the map pack folder")
@@ -3603,9 +3694,9 @@ def make_page(url, args, folder, prefix, have=frozenset(), done=None, trouble=No
     html = Path(args.html).read_bytes() if args.html else fetch(url, Path(args.cache), args.refresh)
     tiers = settlement_tiers(args, province_of(url))
     where, me = province_of(url), plain_name(urllib.parse.unquote(url.rsplit("/", 1)[-1]).split(":")[-1])
-    vivec = where == "morrowind" and me == "Vivec"
+    vivec, mournhold = where == "morrowind" and me == "Vivec", where == "tribunal" and me == "Mournhold"
     cantons = canton_pages(args) if where == "morrowind" and not args.html else []
-    quarters = [] if args.html else quarter_links(html, url) if where in ("cyrodiil", "skyrim") else cantons if vivec else []
+    quarters = [] if args.html else [(q, page_url(q, "tribunal")) for q in MOURNHOLD] if mournhold else quarter_links(html, url) if where in ("cyrodiil", "skyrim") else cantons if vivec else []
     done.add(url)
     count = None if url in have else 0
     if url not in have:
@@ -3615,6 +3706,8 @@ def make_page(url, args, folder, prefix, have=frozenset(), done=None, trouble=No
             join_city(maps, city, me)
         elif any(url == q for _, q in cantons):
             join_vivec(maps, me)
+        elif where == "tribunal":
+            join_mournhold(maps, "" if mournhold else me)
         count = make_maps(maps, skipped, html, url, args, folder, prefix, tiers, bool(quarters) and not vivec)
     for name, there in quarters:
         done.add(there)
@@ -3624,7 +3717,7 @@ def make_page(url, args, folder, prefix, have=frozenset(), done=None, trouble=No
             log(f"  {name}:")
             page = fetch(there, Path(args.cache), args.refresh)
             maps, skipped = parse_page(page, there, args.include_underground, not args.separate)
-            join_vivec(maps, name) if vivec else join_city(maps, me, name)
+            join_vivec(maps, name) if vivec else join_mournhold(maps, name) if mournhold else join_city(maps, me, name)
             # A canton's page has plans of single floors too; only those with a key are wanted.
             count = (count or 0) + make_maps(maps, skipped, page, there, args, folder, prefix, tiers, not vivec, vivec)
         except Exception as e:                                   # the other quarters may be fine
@@ -3674,6 +3767,12 @@ def make_maps(maps, skipped, html, url, args, folder, prefix, tiers, keyless=Fal
             imgs.append(cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR))
             if imgs[-1] is None:
                 raise RuntimeError(f"could not read the image {q.image_url}")
+            if province_of(url) == "tribunal" and m.key == [] and q.image_url.endswith("Mournhold_02.jpg"):
+                every, _ = zip(*(parse_page(fetch(page_url(p, "tribunal"), Path(args.cache), args.refresh), page_url(p, "tribunal")) for p in MOURNHOLD))
+                q.sources = [v[0].image_url for v in every]
+                imgs[-1] = mournhold_whole({p: cv2.imdecode(np.frombuffer(fetch(u, Path(args.cache), args.refresh), np.uint8), cv2.IMREAD_COLOR) for p, u in zip(MOURNHOLD, q.sources)})
+            elif province_of(url) == "tribunal":
+                imgs[-1] = mournhold_part(imgs[-1], bool(m.key))
         process(m, imgs, args, folder, prefix)
         count += 1
     return count

@@ -1,0 +1,210 @@
+[center][size=6][b]Tamrielic Cartographer's Atlas[/b][/size]
+[size=4]Starry Heart of Dawn's Beauty[/size]
+
+[b][url=https://nvande.github.io/wiki-paper-maps/]Try the atlas in your browser[/url][/b][/center]
+
+[size=5][b]What it is[/b][/size]
+
+An illustrated atlas of Tamriel for OpenMW, opened with a single key. It starts with the whole continent and leads down, click by click, through provinces and regions to the streets of single towns. Whatever is under the cursor lights up. Click it and its own map opens. If you have used the world map in World of Warcraft, you already know how it works.
+
+Every map is drawn as an aged paper sheet, with engraved titles, compasses, sea beasts, banks of cloud and torn edges. The town maps take their style from whoever rules the place: a Redoran town looks nothing like a Hlaalu one, and an Ashlander camp looks like neither.
+
+It covers Vvardenfell, the [b]Tribunal[/b] expansion's Mournhold and the [b]Bloodmoon[/b] expansion's Solstheim, along with the lands of [b]Tamriel Rebuilt[/b], [b]Project Cyrodiil[/b] and [b]Skyrim: Home of the Nords[/b]. Each of those three has a download of its own, so you only install the maps for what you play. The atlas notices which ones are there and leaves out the rest.
+
+[size=5][b]What's inside[/b][/size]
+
+[list]
+[*][b]Base Game and DLC[/b] (required): the scripts, the map of all Tamriel, the province of Morrowind, Vvardenfell and Solstheim, and 39 maps of towns, forts and camps. That includes Tribunal's Mournhold, with a map for each of its five districts, and Bloodmoon's Raven Rock, Skaal Village and Fort Frostmoth.
+[*][b]Tamriel Rebuilt[/b]: the Western and Eastern Mainland, 18 regions from the Telvanni Isles to the Armun Ashlands, and 56 town maps.
+[*][b]Project Cyrodiil[/b]: the province of Cyrodiil, the Kingdom of Anvil, and 14 town maps.
+[*][b]Skyrim: Home of the Nords[/b]: the province of Skyrim, the Reach, and 11 town maps.
+[/list]
+
+Nearly every town map has a numbered key to its shops, houses and temples. Large cities such as Vivec, Mournhold, Anvil, Necrom and Almas Thirr have several maps. On the maps of Skyrim and Cyrodiil, land that isn't released yet lies under thin cloud.
+
+[size=5][b]Requirements[/b][/size]
+
+[list]
+[*][url=https://openmw.org/]OpenMW[/url] [b]0.51 or newer[/b]. This mod does not work with the original Morrowind engine or MWSE.
+[*][url=https://www.nexusmods.com/morrowind/mods/60303](OpenMW) UI Toolkit[/url]
+[/list]
+
+The mod has no ESP or ESM and changes nothing in the game world.
+
+[size=5][b]Which downloads do I need?[/b][/size]
+
+[list]
+[*][b]Everyone:[/b] Base Game and DLC.
+[*][b]If you play with them:[/b] Tamriel Rebuilt, Project Cyrodiil and Skyrim Home of the Nords, in any combination. Each one adds its maps to the base file and does nothing without it.
+[*][b]Only to make your own maps:[/b] Map Tools. Get this if you want to change how the maps look, or if the wiki has changed since they were made, and follow [b]Make your own maps[/b] further down. You don't need it to play.
+[/list]
+
+[line]
+
+[size=5][b]Install and play[/b][/size]
+
+[list=1]
+[*]Install [url=https://www.nexusmods.com/morrowind/mods/60303]UI Toolkit[/url].
+[*]Download [b]Base Game and DLC[/b] and unpack it into a folder of its own, for example [font=Courier New]C:\Games\OpenMWMods\Tamrielic Cartographers Atlas[/font]. That folder should directly contain [font=Courier New]TamrielAtlas.omwscripts[/font] and the folders [font=Courier New]scripts[/font], [font=Courier New]textures[/font], [font=Courier New]l10n[/font] and [font=Courier New]Wayfarers Atlas Maps[/font].
+[*]Download the files for [b]Tamriel Rebuilt[/b], [b]Project Cyrodiil[/b] or [b]Skyrim Home of the Nords[/b] if you play with them, and unpack them into the same folder. Let the folders merge. No file replaces another.
+[*]Open the OpenMW Launcher, go to [b]Data Files > Data Directories[/b], and add that folder.
+[*]Under [b]Content Files[/b], switch on [font=Courier New]UIToolkit.omwscripts[/font] and [font=Courier New]TamrielAtlas.omwscripts[/font].
+[*]Start the game, load a save and press [b]N[/b].
+[/list]
+
+If you edit [font=Courier New]openmw.cfg[/font] by hand, add these lines, with your own path:
+
+[code]data="C:/Games/OpenMWMods/Tamrielic Cartographers Atlas"
+content=UIToolkit.omwscripts
+content=TamrielAtlas.omwscripts[/code]
+
+If you would rather keep each download in a folder of its own, that works too. Add every one of those folders in the launcher. Only the base file has something to switch on under Content Files.
+
+[b]To add or remove one of the three later,[/b] unpack it as above, or delete its folder if you gave it one. If it shares a folder with the rest, delete [font=Courier New]rebuilt.txt[/font], [font=Courier New]cyrodiil.txt[/font] or [font=Courier New]skyrim.txt[/font] from [font=Courier New]textures/TamrielAtlas/parts[/font] and its maps disappear. The atlas adjusts the next time you start the game.
+[b]To update,[/b] delete the old files and unpack the new versions of everything you use. Don't mix files from different versions.
+[b]To uninstall,[/b] switch off [font=Courier New]TamrielAtlas.omwscripts[/font] and remove the folder from the launcher.
+
+[size=5][b]Using the atlas[/b][/size]
+
+[list]
+[*][b]N[/b]: open or close the atlas. Choose another key in the game under [b]Options > Scripts > Tamriel Atlas[/b].
+[*][b]Click[/b]: open the province, region or town under the cursor.
+[*][b]Back up[/b], in the bottom right corner: go one level out.
+[*][b]Back[/b] or [b]Backspace[/b]: return to the last map, just as you left it.
+[*][b]Drag[/b]: move the map.
+[*][b]Mouse wheel[/b], or [b]+[/b], [b]-[/b] and the slider on the left: zoom.
+[*][b]Previous[/b] and [b]Next[/b]: leaf through the maps of a city that has several.
+[/list]
+
+The atlas opens on the most detailed province, section or region map of where you are, and a red marker shows your position. Indoors, it shows the last place you were outside.
+
+Towns that grow and turn gold under the cursor have a map of their own. Places in faint black and white don't, so a click on one goes to the land beneath it.
+
+[size=5][b]Also works with Wayfarer's Atlas[/b][/size]
+
+The town maps are laid out as map packs for [url=https://www.nexusmods.com/morrowind/mods/58051]Wayfarer's Atlas[/url], one for each download. Their names all begin with "UESP Paper Maps". If you use that mod, you can open them there too, along with four more from the base game: Indarys Manor, Rethan Manor, Tel Uvirith and Wolverine Hall. It isn't needed for this one.
+
+[line]
+
+[size=5][b]Make your own maps[/b][/size]
+
+The [b]Map Tools[/b] download has everything the maps are drawn with. The newest version is always on [url=https://github.com/nvande/wiki-paper-maps]GitHub[/url]. The tools read UESP's wiki, draw the maps, and write a finished mod folder. You need this only if you want to:
+
+[list]
+[*][b]A.[/b] change how the maps look, or
+[*][b]B.[/b] bring them up to date after the wiki has changed.
+[/list]
+
+[size=4][b]Set it up (once)[/b][/size]
+
+[list=1]
+[*]Install [url=https://www.python.org/downloads/]Python[/url] 3.10 or newer. On Windows, tick "Add Python to PATH".
+[*]Download [b]Map Tools[/b] from the Files tab and unpack it anywhere you like. It comes without any finished maps.
+[*]Open a terminal in that folder and run:
+[/list]
+[code]pip install -r requirements.txt[/code]
+
+On macOS and Linux the commands may be [font=Courier New]pip3[/font] and [font=Courier New]python3[/font].
+
+[size=4][b]Build everything[/b][/size]
+
+[code]python wikimap.py --all
+python build_atlas.py[/code]
+
+The first command draws the town maps. The second draws the larger maps and joins it all into the clickable atlas. Always finish with the second one, since it links the towns to the atlas.
+
+Expect each command to take an hour or more for a full set. You can stop either at any time. [font=Courier New]python wikimap.py --all --missing[/font] carries on with the towns, and [font=Courier New]build_atlas.py[/font] keeps every map it has finished.
+
+The finished mod is in [font=Courier New]output[/font]. It holds everything in one piece, whichever mods you play with. Add that folder in the OpenMW Launcher in place of the downloads from this page, and switch on the same two files as above.
+
+To look at it in your browser first, run this and open [font=Courier New]localhost:8017[/font]:
+[code]python build_atlas.py --serve[/code]
+
+[size=4][b]A. Change the settings[/b][/size]
+
+Add options to the commands. You can combine them.
+
+[b]Town maps[/b] ([font=Courier New]wikimap.py[/font])
+[list]
+[*][font=Courier New]--weathering 0.5[/font]: how worn the paper is, from 0 (clean) to 2 (battered).
+[*][font=Courier New]--fillers 0[/font]: how many sea beasts, ships and other pictures a map may have, from 0 to 3.
+[*][font=Courier New]--theme telvanni[/font]: force one style instead of the ruler's own.
+[*][font=Courier New]--style official[/font] or [font=Courier New]--style rustic[/font]: make every map finely engraved, or every map roughly sketched.
+[*][font=Courier New]--seed 7[/font]: different stains, folds, tears and pictures. Any number works.
+[*][font=Courier New]--no-banner[/font]: leave out the hanging banner.
+[*][font=Courier New]--type-size 40[/font]: draw the lettering, and with it the whole map, at a higher resolution.
+[*][font=Courier New]--province cyrodiil[/font]: with [font=Courier New]--all[/font], only one set of towns: [font=Courier New]morrowind[/font], [font=Courier New]tribunal[/font], [font=Courier New]bloodmoon[/font], [font=Courier New]rebuilt[/font], [font=Courier New]cyrodiil[/font] or [font=Courier New]skyrim[/font].
+[/list]
+
+[b]Larger maps[/b] ([font=Courier New]build_atlas.py[/font])
+[list]
+[*][font=Courier New]--weathering[/font] and [font=Courier New]--fillers[/font]: as above.
+[*][font=Courier New]--max-size 2048[/font]: smaller, lighter textures. The default is 4096; 8192 is sharper and much heavier.
+[*][font=Courier New]--no-regions[/font]: stop at Morrowind's four sections.
+[*][font=Courier New]--released[/font]: show only the released parts of Skyrim and Cyrodiil.
+[/list]
+
+For example, one town in another style, then clean paper throughout:
+[code]python wikimap.py "Balmora" --theme telvanni
+python build_atlas.py
+
+python wikimap.py --all --weathering 0
+python build_atlas.py --weathering 0[/code]
+
+Use the same [font=Courier New]build_atlas.py[/font] options every time. If they change, the larger maps are drawn again. The included [font=Courier New]README.md[/font] and [font=Courier New]docs/atlas.md[/font] describe the options and themes in detail.
+
+[size=4][b]B. Bring the maps up to date[/b][/size]
+
+The tools keep a copy of every wiki page they download, so running them again is [b]not[/b] enough to pick up changes. Use the commands below. They work best when the wiki already has the new release's maps and places.
+
+[b]One town has changed:[/b]
+[code]python wikimap.py "Narsis" --refresh
+python build_atlas.py[/code]
+
+[b]New towns have been added:[/b]
+[code]python wikimap.py --all --missing --refresh[/code]
+Then follow the next step, so that the new towns appear on the larger maps too.
+
+[b]Places on the larger maps have been added, moved or renamed:[/b] delete the hidden folder [font=Courier New].wikicache[/font], then run:
+[code]python build_atlas.py --redraw[/code]
+
+[b]Update everything:[/b] delete [font=Courier New].wikicache[/font], then run:
+[code]python wikimap.py --all --refresh
+python build_atlas.py --redraw[/code]
+
+[b]New land has been released:[/b] the coastlines and terrain come from satellite pictures, which are not downloaded for you. Get the new one from UESP, put it in the province's folder under [font=Courier New]images/satellite[/font], and take the old one out:
+[list]
+[*]Morrowind: [url=https://en.uesp.net/wiki/File:TR3-map-Cell_Export_Release.jpg]TR3-map-Cell_Export_Release.jpg[/url]
+[*]Cyrodiil: [url=https://en.uesp.net/wiki/File:PC3-map-Cell_Export_Release.jpg]PC3-map-Cell_Export_Release.jpg[/url]
+[*]Skyrim: [url=https://en.uesp.net/wiki/File:SHOTN-map-Cell_Export_Release.jpg]SHOTN-map-Cell_Export_Release.jpg[/url]
+[/list]
+If the new picture covers more land than the old one, its place on the game's grid has to be set as well. [font=Courier New]images/README.md[/font] explains how. Then update everything as above.
+
+[b]One difference to expect:[/b] the painting behind the map of all Tamriel is not included in the tools. A map of Tamriel you build yourself is pieced together from the three provinces instead, so it covers less of the continent.
+
+[line]
+
+[size=5][b]Troubleshooting[/b][/size]
+
+[list]
+[*][b]Nothing happens when I press N.[/b] Check that both [font=Courier New].omwscripts[/font] files are switched on, that OpenMW is 0.51 or newer, and that no other mod uses N. The atlas won't open while another menu is up.
+[*][b]"Tamriel Atlas needs the UI Toolkit mod."[/b] UI Toolkit is missing or switched off.
+[*][b]The atlas opens but the maps are blank.[/b] The folder added in the launcher is probably one level too high or too low. It must be the one that directly contains [font=Courier New]TamrielAtlas.omwscripts[/font].
+[*][b]The maps of Tamriel Rebuilt, Cyrodiil or Skyrim are missing.[/b] Each needs its own download, added to the base file.
+[*][b]Where is Almalexia?[/b] The city around Mournhold isn't part of Tamriel Rebuilt yet. Mournhold itself, from Tribunal, is on the map of Morrowind where the city will stand. In the game you reach it by teleport, as always.
+[*][b]A place on the map isn't in my game.[/b] The map of all Tamriel shows the whole continent. On the other maps, it belongs to a mod whose maps you installed.
+[*][b]A town has no map.[/b] The wiki had no suitable map of it when these were made. Thirsk on Solstheim is one of those.
+[*][b]wikimap.py says a town failed.[/b] The wiki was probably busy. Run [font=Courier New]python wikimap.py --all --missing[/font] to try those again.
+[/list]
+
+[size=5][b]Credits and licence[/b][/size]
+
+[list]
+[*]Maps adapted from images and place data of the [url=https://uesp.net]UESPWiki[/url] and its contributors, used under [url=https://creativecommons.org/licenses/by-sa/2.5/]CC BY-SA 2.5[/url]. The adapted maps are released under the same licence. The [font=Courier New]CREDITS.txt[/font] files in the download name the source of every town map; please keep them if you share the maps.
+[*]Satellite pictures and planning maps by [b]Tamriel Rebuilt[/b] and [b]Project Tamriel[/b], by way of UESP.
+[*]The coasts, borders and cities of the rest of Tamriel follow [b][url=https://ladynerevar.com]Lady Nerevar's[/url][/b] map of Tamriel, with her permission.
+[*][b]UI Toolkit[/b] by its author, without which there would be no window to put the maps in.
+[*]Fonts under the SIL Open Font License or Apache License 2.0. Their licences are included with the Map Tools.
+[/list]
+
+The Elder Scrolls and Morrowind belong to Bethesda Softworks. This is an unofficial fan project.

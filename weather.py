@@ -75,6 +75,8 @@ REGIONS = {
     "Red Mountain": _((0, 0, 0, 15, 0, 0, 35, 50, 0, 0), (110, 62, 50), dirt=.55, singe=.80),             # blighted; its table is a guess
     "Sheogorad": _((15, 40, 10, 15, 10, 10, 0, 0, 0, 0), (118, 110, 98), dirt=.35, salt=.65),              # wild northern islands
     "West Gash": _((15, 30, 15, 20, 10, 10, 0, 0, 0, 0), (142, 116, 84), dirt=.65),                       # rocky scrub
+    # Tribunal and Bloodmoon. A city has no soil to speak of; Solstheim's regions differ most in their snow.
+    "Almalexia": _((25, 35, 5, 10, 20, 5, 0, 0, 0, 0), (138, 116, 78), dirt=.45, leaf=.20, moss=.10),
     # Cyrodiil: Colovia
     "Strident Coast": _((70, 15, 0, 0, 5, 10, 0, 0, 0, 0), (176, 140, 88), dirt=.50, salt=.45),          # sunny farmland by the sea
     "Brennan Bluffs": _((65, 20, 0, 5, 5, 5, 0, 0, 0, 0), (180, 132, 88), dirt=.85),                     # arid, rocky hills

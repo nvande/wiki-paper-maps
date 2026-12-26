@@ -10,7 +10,7 @@ local BAR = 30          -- height of the row of buttons
 local GROW = 1.16       -- how much larger a town gets under the cursor,
 local MOST = 1.9        -- and at most, where the map is so small that it couldn't be read otherwise
 local READABLE = 13     -- height of a name in pixels
-local FAINT = 0.5       -- how solid a place is that has no map to open
+local FAINT = 0.5       -- how solid a place is that has no map to open, there or further in
 
 local View = {}
 View.__index = View
@@ -135,12 +135,15 @@ function View:draw()
 	local function town(p, view, alpha, lift)
 		local q = p.piece
 		if not q then return end
-		if not p.target and not p.dot then alpha = alpha * FAINT end
+		local still = q.still
+		if not p.target and not (p.leads and core:get(p.leads)) then
+			still, alpha = q.faint or still, alpha * FAINT
+		end
 		local k = 1 + (grown(p, view.s) - 1) * lift
 		local x, y = core:toView(p.x + (q.x - p.x) * k, p.y + (q.y - p.y) * k, view)
 		local w, h = q.w * k * view.s, q.h * k * view.s
 		if x > core.w or y > core.h or x + w < 0 or y + h < 0 then return end
-		if lift < 1 or not q.lit then out[#out + 1] = picture(q.still, x, y, w, h, alpha) end
+		if lift < 1 or not q.lit then out[#out + 1] = picture(still, x, y, w, h, alpha) end
 		if lift > 0 and q.lit then out[#out + 1] = picture(q.lit, x, y, w, h, alpha * lift) end
 	end
 	if core.before then

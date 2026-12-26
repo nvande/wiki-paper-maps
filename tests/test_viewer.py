@@ -45,7 +45,7 @@ class Game:
         self.lua, self.log, self.painted = lupa.LuaRuntime(unpack_returned_tuples=True), [], {}
         g, data = self.lua.globals(), data or tiny()
         names = {m["texture"]["path"] for m in data["maps"].values()} | {q["light"]["texture"]["path"] for m in data["maps"].values() for q in m.get("areas", [])} \
-            | {q["piece"][k]["path"] for m in data["maps"].values() for q in m.get("points", []) if q.get("piece") for k in ("still", "lit") if q["piece"].get(k)} \
+            | {q["piece"][k]["path"] for m in data["maps"].values() for q in m.get("points", []) if q.get("piece") for k in ("still", "lit", "faint") if q["piece"].get(k)} \
             | {q["path"] for q in data["marks"].values()}
         g.HOST = self.lua.table(paint=lambda i, s: self.painted.__setitem__(i, json.loads(s)), destroy=lambda i: self.painted.pop(i, None),
                                 log=lambda k, t: self.log.append((k, str(t))), pictures=self.lua.table_from({n: True for n in names}))
@@ -314,7 +314,7 @@ def test_overlay_places():
 
 
 def test_dots():
-    """Settlements have a dot of their own size. It isn't faint like a place without a map, and a click goes to the land under it."""
+    """Settlements have a dot of their own size. It is faint unless there is a map of the town further in, and a click goes to the land under it."""
     import atlas
     for icon, mark, dot in ((-1, "capital", "seat"), (1, "city", "dot"), (4, "hamlet", "dot")):
         p = atlas.Place("Here", 0, 0, icon, 10, "morrowind")
@@ -330,13 +330,19 @@ def test_dots():
     sheet = dict(image=im, bare=im, plate=(0, 0, 120, 60), cells=(0, 0, 2, 1), land=None, f=6)
     assert a.add("near", "Near", None, dict(sheet, tokens=[spot]))["points"][0]["target"] == "town"
     p = a.add("far", "Far", None, dict(sheet, tokens=[dict(spot, dot=True)]))["points"][0]
-    assert p["dot"] and not p["target"] and not p["piece"]["lit"]
-    assert np.ptp(np.asarray(saved["far_at_town"].convert("RGB"), int)[saved["far_at_town"].height // 2, saved["far_at_town"].width // 2]) > 40
+    assert p["dot"] and not p["target"] and not p["piece"]["lit"] and p["leads"] == "town" and p["piece"]["faint"]["path"] == "far_at_town_faint"
+    colour = lambda n: np.ptp(np.asarray(saved[n].convert("RGB"), int)[saved[n].height // 2, saved[n].width // 2])
+    assert colour("far_at_town") > 40 and colour("far_at_town_faint") < 5
+    p = a.add("far", "Far", None, dict(sheet, tokens=[dict(spot, dot=True, name="Elsewhere")]))["points"][0]
+    assert not p["leads"] and not p["piece"]["faint"] and colour("far_at_elsewhere") < 5
     data = tiny()
-    data["maps"]["land"]["points"] += [dict(name="Dot", x=800, y=300, r=9, target=None, dot=True, tag=None, piece=dict(still=dict(path="dot", w=50, h=50), lit=None, x=775, y=275, w=50, h=50))]
+    dot = lambda name, x, leads: dict(name=name, x=x, y=300, r=9, target=None, dot=True, leads=leads, tag=None,
+                                      piece=dict(still=dict(path=name, w=50, h=50), lit=None, faint=dict(path=name + "_faint", w=50, h=50) if leads else None, x=x - 25, y=275, w=50, h=50))
+    data["maps"]["land"]["points"] += [dot("mapped", 800, "town"), dot("gone", 700, "not_installed"), dot("bare", 600, None)]
     build.check(data)
     g = Game(data)
-    assert next(c.get("al", 1) for d in g.painted.values() for c in d.get("ch", []) if c.get("img") == "dot") == 1
+    shown = {c["img"]: c.get("al", 1) for d in g.painted.values() for c in d.get("ch", []) if c.get("img")}
+    assert shown["mapped"] == 1 and shown["gone_faint"] == .5 and shown["bare"] == .5 and "gone" not in shown and "mapped_faint" not in shown
     g.click(800, 300)
     assert g.state["map"] == "other"
 
@@ -546,6 +552,27 @@ def test_a_draft_while_the_build_is_running():
             assert not draft.finished()
         finally:
             build.WORK, build.MOD, build.PAGE, build.PACKS = was
+
+
+
+def test_parts_that_are_not_installed_are_left_out():
+    def kept(*there):
+        lua, data = lupa.LuaRuntime(unpack_returned_tuples=True), tiny()
+        for t in ("town", "town2"):                              # a town of the base file that hangs from a map of the part
+            data["maps"][t]["parent"] = "other"
+        data["maps"]["land"]["points"].append(dict(name="Theirs", x=1, y=1, r=1))
+        split = dict(parts=dict(more=dict(mark="more.txt", maps=["other"], places=dict(land=["Theirs"]), alone=dict(land=dict(path="land_alone", w=1, h=1)))),
+                     homes=dict(town="land", town2="land"))
+        parts = lua.execute((HERE / "viewer/mod/scripts/TamrielAtlas/parts.lua").read_text("utf8"))
+        return parts(lua.execute("return " + build.lua(data)), lua.execute("return " + build.lua(split)), lambda p: p in there).maps
+    m = kept()
+    assert not m["other"] and m["town"].parent == "land" and m["land"].texture.path == "land_alone"
+    assert [p.name for p in m["land"].points.values()] == ["Town"] and m["land"].points[1].target == "town"
+    assert m["world"].areas[1].target == "land" and not m["world"].areas[2].target
+    assert list(m["world"].grid.rows[1].values()) == [2, 1, 4, 0] and list(m["land"].grid.rows[1].values()) == [3, 0, 4, 0]
+    m = kept("more.txt")
+    assert m["other"] and m["town"].parent == "other" and m["land"].texture.path == "land" and len(m["land"].points) == 2
+    assert list(m["world"].grid.rows[1].values()) == [2, 1, 4, 2]
 
 
 if __name__ == "__main__":

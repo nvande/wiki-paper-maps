@@ -596,7 +596,8 @@ class Atlas:
 
         Places are left off the sheet and come as pieces that lie on top of it. Those without a map of their own
         can't be clicked, so they are black and white and have no lit picture; with --no-overlay-places they are printed in the sheet.
-        Nor can Tamriel's dots, but they keep their colour, and a click on one goes to the land under it.
+        Nor can Tamriel's dots: a click on one goes to the land under it. One keeps its colour if there is a map of the town further in,
+        which it `leads` to; `faint` is how it looks without, as that map may belong to a download that isn't installed.
         """
         im, ext, used = drawn["image"], Box(drawn["cells"]), set()
         opens = lambda t: None if t.get("dot") else self.town_maps.get(t["name"])
@@ -620,13 +621,16 @@ class Atlas:
             m["grid"] = lookup(order[own], drawn["land"], ext)
         for t in pieces:
             maps, dot, name = opens(t), t.get("dot"), f"{ident}_at_{slug(t['name'])}"
-            still, lit, pad = lifted(t["image"] if maps or dot else t["image"].convert("LA").convert("RGBA"), drawn["f"])
+            leads = self.town_maps.get(t["name"]) if dot else None
+            grey = t["image"].convert("LA").convert("RGBA")
+            still, lit, pad = lifted(t["image"] if maps or leads else grey, drawn["f"])
             while name in used:                                  # two places of one name
                 name += "_"
             used.add(name)
-            m["points"].append(dict(name=t["name"], x=round(t["x"], 1), y=round(t["y"], 1), r=round(t["r"], 1), target=slug_id(maps[0][0]) if maps else None, dot=dot or None,
+            m["points"].append(dict(name=t["name"], x=round(t["x"], 1), y=round(t["y"], 1), r=round(t["r"], 1), target=slug_id(maps[0][0]) if maps else None, dot=dot or None, leads=slug_id(leads[0][0]) if leads else None,
                                     tag=dict(zip("xywh", t["tag"])) if t["tag"] else None,
-                                    piece=dict(still=self.texture(name, still), lit=self.texture(name + "_lit", lit) if maps else None, x=t["box"][0] - pad, y=t["box"][1] - pad, w=still.width, h=still.height)))
+                                    piece=dict(still=self.texture(name, still), lit=self.texture(name + "_lit", lit) if maps else None,
+                                               faint=self.texture(name + "_faint", lifted(grey, drawn["f"])[0]) if leads else None, x=t["box"][0] - pad, y=t["box"][1] - pad, w=still.width, h=still.height)))
         self.maps[ident] = m
         return m
 

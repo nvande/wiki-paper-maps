@@ -3,7 +3,7 @@
 -- a property, event or module that the game doesn't have is an error here too.
 --
 -- HOST is given by whoever runs this: paint(id, json), destroy(id), log(kind, text), and `pictures`,
--- the set of textures that exist. SOURCES holds the mod's scripts by name.
+-- the set of textures that exist. `files`, if given, holds the other files that vfs.fileExists should find. SOURCES holds the mod's scripts by name.
 
 local BORDER, HEADER = 4, 20    -- as in the toolkit's window.lua
 local screen = { w = 1920, h = 1080 }
@@ -353,6 +353,10 @@ local modules = {
 	['openmw.input'] = { KEY = { Backspace = 42 }, CONTROLLER_BUTTON = { A = 0, B = 1 } },
 	['openmw.ambient'] = { playSound = function(name) HOST.log('sound', name) end },
 	['openmw.storage'] = { playerSection = function(key) return { get = function(_, k) return defaults[key][k] end } end },
+	['openmw.vfs'] = { fileExists = function(name)
+		if type(name) ~= 'string' then fail('fileExists needs a path', 2) end
+		return HOST.files ~= nil and HOST.files[name] == true
+	end },
 	['scripts.UIToolkit.class'] = class,
 	['scripts.UIToolkit.window_handler'] = WindowHandler,
 }
