@@ -112,7 +112,8 @@ def first(made, place="Old Ebonheart"):
     return m["id"]
 
 
-def publish(made, page, site, credits=()):
+def cuts(made, page, site):
+    """Put all pictures into `site`. Returns its tiles and packs, as host.js wants to know of them."""
     pictures, tiles, packs, keep = made["pictures"], {}, {}, set()
     big = {m["texture"]["path"]: i for i, m in made["data"]["maps"].items()}
     with ThreadPoolExecutor(os.cpu_count()) as pool:
@@ -139,7 +140,12 @@ def publish(made, page, site, credits=()):
     for p in pictures.values():
         if p not in tiles:
             shutil.copyfile(page / p, site / p)
+    return tiles, packs
 
+
+def index(made, tiles, packs, site, credits=()):
+    """The page itself, for pictures that are there."""
+    pictures = made["pictures"]
     build_atlas.write_page({**made, "tiles": tiles, "packs": packs}, site)
     (site / "body.html").unlink()
     home, html = first(made), (site / "index.html").read_text("utf8")
@@ -152,6 +158,10 @@ def publish(made, page, site, credits=()):
     (site / "index.html").write_text(html, "utf8")
     (site / "CREDITS.txt").write_text("\n".join(f.read_text("utf8") for f in credits), "utf8")
     (site / ".nojekyll").touch()                                 # GitHub hands the files on as they are
+
+
+def publish(made, page, site, credits=()):
+    index(made, *cuts(made, page, site), site, credits)
 
 
 def main():

@@ -51,7 +51,8 @@ https://nvande.github.io/wiki-paper-maps/ is the testing page, made to open fast
 `publish.py` cuts every sheet and town map into tiles of 512 pixels, at each step from a small preview to the full picture, and puts
 the signs and highlights of each map on one small picture, its pack. `Sharp` in `viewer/web/host.js` shows previews and packs first, and
 then fetches the tiles that are in view, as sharp as the screen can show. After that it fetches the previews of the maps next door.
-The testing page has no tiles and takes its pictures whole. `python tests/test_publish.py` tests the cutting.
+`python build_atlas.py --serve` shows a finished atlas from the same tiles, which it cuts into `build/site/` if they aren't there yet.
+Only `test-page/`, and the page while a build is running, take their pictures whole. `python tests/test_publish.py` tests the cutting.
 
 GitHub Pages serves the branch `gh-pages`, which holds the contents of `build/site/` and nothing else. To see the site beforehand:
 `python -m http.server -d build/site`.

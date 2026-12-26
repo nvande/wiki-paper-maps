@@ -964,18 +964,46 @@ class Draft:
         return dict(mark="finished") if self.finished() else self.made["draft"] if self.made else {}
 
 
+class Finished:
+    """The finished atlas as the website has it, in tiles, so that it opens fast. They are only cut again after a build."""
+
+    def __init__(self):
+        self.of, self.cuts, self.site, self.lock = None, None, None, threading.Lock()
+
+    def ready(self):
+        at = WORK / "atlas.json"
+        with self.lock:
+            now = at.stat().st_mtime_ns
+            if now != self.of:
+                import publish
+                made = json.loads(at.read_text("utf8"))
+                self.site = WORK / ("site-stand-in" if made["standin"] else "site")
+                print("Cutting the maps into tiles; this takes a while after a new build ...", flush=True)
+                self.cuts = publish.cuts(made, PAGE, self.site)
+                self.of = now
+            return self.site
+
+    def page(self):
+        """The page made anew, with viewer/ as it is now."""
+        import publish
+        self.ready()
+        with self.lock:
+            publish.index(scripts(), *self.cuts, self.site, [f for f in (MOD / TEXTURES / "CREDITS.txt", pack_of(argparse.Namespace(pack=None)) / "CREDITS.txt") if f.exists()])
+
+
 def serve(args, port=8017):
-    draft = Draft(args)
+    draft, whole = Draft(args), Finished()
 
     class Pages(http.server.SimpleHTTPRequestHandler):
         def do_GET(self):
             path, done = self.path.split("?")[0], draft.finished()
-            self.directory = str(PAGE if done or not draft.made else draft.atlas.page)
+            self.directory = str(whole.ready() if done else draft.atlas.page if draft.made else PAGE)
             if path == "/news":
                 return self.say(json.dumps(draft.news()), "application/json")
             if path in ("/", "/index.html"):
                 if done:
-                    write_page()
+                    write_page()                                 # the mod's scripts and test-page/ keep up as well
+                    whole.page()
                 elif draft.made:
                     write_page(draft.made, draft.atlas.page)
                 else:
@@ -991,7 +1019,9 @@ def serve(args, port=8017):
             self.wfile.write(text.encode())
 
         def end_headers(self):
-            self.send_header("Cache-Control", "no-store")
+            # Tiles and packs have new names when they change.
+            fixed = self.path.startswith(("/tiles/", "/packs/"))
+            self.send_header("Cache-Control", "max-age=86400" if fixed else "no-store")
             super().end_headers()
 
         def log_message(self, *a):
@@ -1003,7 +1033,9 @@ def serve(args, port=8017):
                 draft.look()
             time.sleep(3)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", port), Pages)
-    if not draft.finished():
+    if draft.finished():
+        whole.ready()
+    else:
         draft.look()
     threading.Thread(target=watch, daemon=True).start()
     print(f"http://localhost:{port} - edit the files in viewer/ and reload the page. Ctrl+C stops it.")

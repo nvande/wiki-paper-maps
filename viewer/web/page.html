@@ -191,6 +191,7 @@ function start() {
     G.frame(Math.min(.1, (now - last) / 1000)); last = now;
     $('hint').hidden = G.isOpen();
     const st = JSON.parse(G.state()); read(st); mark(st);
+    if (!ATLAS.tiles) ahead(st.map);
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -198,7 +199,20 @@ function start() {
   if (ATLAS.draft) draft(G);
   const d = ATLAS.draft, built = d ? (d.done < d.total ? ` ${d.done} of ${d.total} maps are drawn so far.` : ' All maps are drawn. Run python build_atlas.py to put them in the mod as well.') + (d.old ? ` ${d.old} of them are from before the last changes.` : '') : '';
   if (!errors) $('state').textContent = 'Running the mod’s own scripts.' + built + (ATLAS.standin ? ' Places are real; the terrain and town maps here are stand-ins.' : ATLAS.blank ? ' The maps are the real ones; town maps are blank sheets until wikimap.py has made them.' : '');
-  if (!ATLAS.tiles) for (const u of Object.values(ATLAS.pictures)) new Image().src = u;       // so nothing is blank when first shown
+}
+// Without tiles: the lit pictures of this map and the maps that a click leads to, so that they aren't blank when first shown.
+let aheadOf = null;
+const kept = new Map();
+function ahead(id) {
+  const maps = ATLAS.data.maps, m = maps[id];
+  if (!m || id === aheadOf) return;
+  aheadOf = id;
+  const lit = [...(m.areas || []).map(a => a.light && a.light.texture), ...(m.points || []).map(p => p.piece && p.piece.lit)];
+  const next = [m.parent, ...[...m.areas || [], ...m.points || []].map(q => q.target)].map(t => maps[t] && maps[t].texture);
+  for (const t of [...lit, ...next]) {
+    const u = t && ATLAS.pictures[t.path];
+    if (u && !kept.has(u)) { const im = new Image(); im.src = u; kept.set(u, im); }
+  }
 }
 // A page made while the maps are still being drawn: open one that is there, and say when there are more.
 function draft(G) {
